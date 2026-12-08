@@ -206,6 +206,16 @@ export function expectedTestsFor(target) {
   ];
 }
 
+function isScriptSpecNeighbor(file, directory, name) {
+  return (
+    file.startsWith(directory) &&
+    file.split('/').length ===
+      directory.split('/').filter(Boolean).length + 1 &&
+    file.endsWith('.spec.mjs') &&
+    posixBasename(file).includes(name)
+  );
+}
+
 // Changed files that map to `target` as its covering test(s).
 export function coveringTests(target, changedSet) {
   if (isScriptSurface(target)) {
@@ -215,12 +225,7 @@ export function coveringTests(target, changedSet) {
     return [...changedSet]
       .filter(
         (file) =>
-          file === primary ||
-          (file.startsWith(directory) &&
-            file.split('/').length ===
-              directory.split('/').filter(Boolean).length + 1 &&
-            file.endsWith('.spec.mjs') &&
-            posixBasename(file).includes(name)),
+          file === primary || isScriptSpecNeighbor(file, directory, name),
       )
       .toSorted();
   }
