@@ -20,9 +20,7 @@ test('staged evaluation reports an uncovered target', () => {
 
   const result = evaluateChangeSet(root, { staged: true });
   assert.ok(
-    result.failures.some(
-      (f) => typeof f === 'object' && f.target === FEAT_TS,
-    ),
+    result.failures.some((f) => typeof f === 'object' && f.target === FEAT_TS),
   );
 });
 
