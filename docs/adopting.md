@@ -65,6 +65,10 @@ fails loudly. If you vendor the husky hooks, `.husky/pre-commit` calls
 ## 5. Wire CI to the reusable workflows
 
 ```yaml
+permissions:
+  contents: read
+  pull-requests: read # ceiling for secrets-scan's gitleaks job
+
 jobs:
   verify:
     uses: cassiossousa/dev-standards/.github/workflows/node-verify.yml@v1
@@ -75,6 +79,10 @@ jobs:
   workflows:
     uses: cassiossousa/dev-standards/.github/workflows/workflow-security.yml@v1
 ```
+
+The top-level `permissions` block is a ceiling for every called workflow —
+omit `pull-requests: read` and the run fails at startup before any job
+executes.
 
 `node-verify` checks out submodules (`submodules: true`), runs `npm ci`,
 then your `verify-command`. `workflow-security` runs zizmor over **your**

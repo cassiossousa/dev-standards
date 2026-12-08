@@ -7,6 +7,9 @@ on:
 
 permissions:
   contents: read
+  # Required ceiling for the reusable workflows below: secrets-scan's
+  # gitleaks job requests pull-requests: read.
+  pull-requests: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

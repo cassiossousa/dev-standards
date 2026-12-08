@@ -7,6 +7,10 @@ on:
 
 permissions:
   contents: read
+  # Ceiling for called reusable workflows: secrets-scan's gitleaks job
+  # requests pull-requests: read, which callers must grant or the run
+  # fails at startup with "only allowed 'pull-requests: none'".
+  pull-requests: read
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
