@@ -158,6 +158,15 @@ export function allSpecFiles(root) {
 const SCRIPT_SURFACE = /^(?:scripts|orchestrators)\//;
 const SCRIPT_FILE = /\.(?:[cm]?js|ts)$/;
 
+function isScriptSource(rel, name) {
+  return (
+    SCRIPT_SURFACE.test(rel) &&
+    SCRIPT_FILE.test(name) &&
+    !TEST_FILE.test(name) &&
+    !isExemptPath(rel)
+  );
+}
+
 // basename -> repo-relative script files, for reference coverage: hook and
 // gate specs exercise their target through a spawned subprocess, so no
 // static import edge exists for the import graph to follow.
@@ -169,16 +178,10 @@ function scriptFilesByBasename(root) {
       const rel = path.relative(root, abs).split(path.sep).join('/');
       if (entry.isDirectory()) {
         if (!isExemptPath(`${rel}/`)) walk(abs);
-      } else if (
-        SCRIPT_SURFACE.test(rel) &&
-        SCRIPT_FILE.test(entry.name) &&
-        !TEST_FILE.test(entry.name) &&
-        !isExemptPath(rel)
-      ) {
-        const base = entry.name;
-        const list = byBase.get(base) ?? [];
+      } else if (isScriptSource(rel, entry.name)) {
+        const list = byBase.get(entry.name) ?? [];
         list.push(rel);
-        byBase.set(base, list);
+        byBase.set(entry.name, list);
       }
     }
   };
@@ -202,14 +205,20 @@ function quoted(text, value) {
 // files additionally count as covered when an asserting spec names their
 // basename as a string literal - the subprocess-test convention used by
 // hook and CLI gate specs.
+function addScriptCoverage(text, byBase, covered) {
+  const hits = [...byBase.entries()].filter(([base]) => quoted(text, base));
+  for (const [, targets] of hits) {
+    for (const target of targets) covered.add(target);
+  }
+}
+
 export function importCoveredFiles(root, specRels, hasAssertion) {
   const covered = new Set();
   const cache = new Map();
-  const asserting = [];
-  for (const rel of specRels) {
-    if (!hasAssertion(rel)) continue;
-    if (!isFile(root, rel)) continue;
-    asserting.push(rel);
+  const asserting = specRels.filter(
+    (rel) => hasAssertion(rel) && isFile(root, rel),
+  );
+  for (const rel of asserting) {
     for (const reached of reachableFrom(rel, root, cache)) {
       covered.add(reached);
     }
@@ -217,11 +226,7 @@ export function importCoveredFiles(root, specRels, hasAssertion) {
   const byBase = scriptFilesByBasename(root);
   for (const rel of asserting) {
     const text = readFileSync(path.join(root, rel), 'utf8');
-    for (const [base, targets] of byBase) {
-      if (quoted(text, base)) {
-        for (const target of targets) covered.add(target);
-      }
-    }
+    addScriptCoverage(text, byBase, covered);
   }
   return covered;
 }

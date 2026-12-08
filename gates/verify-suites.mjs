@@ -8,23 +8,25 @@ import { gateConfig } from './gate-config.mjs';
 // dependsOn entries name sibling steps; they resolve to that step's id.
 // Unconfigured repos get empty suites - verify-all reports unknown suite.
 
+function stringList(value) {
+  return Array.isArray(value)
+    ? value.filter((item) => typeof item === 'string')
+    : [];
+}
+
 function parseStep(entry) {
   if (typeof entry === 'string') {
     const [name, ...args] = entry.split('|');
     return { name, args, dependsOn: [] };
   }
-  if (entry && typeof entry === 'object' && typeof entry.name === 'string') {
-    return {
-      name: entry.name,
-      args: Array.isArray(entry.args)
-        ? entry.args.filter((a) => typeof a === 'string')
-        : [],
-      dependsOn: Array.isArray(entry.dependsOn)
-        ? entry.dependsOn.filter((d) => typeof d === 'string')
-        : [],
-    };
+  if (!entry || typeof entry !== 'object' || typeof entry.name !== 'string') {
+    return null;
   }
-  return null;
+  return {
+    name: entry.name,
+    args: stringList(entry.args),
+    dependsOn: stringList(entry.dependsOn),
+  };
 }
 
 export function parseSteps(list) {

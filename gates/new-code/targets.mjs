@@ -16,7 +16,7 @@ const PACKAGE = /^packages\/[^/]+\//;
 const ROOT_SCRIPTS = /^scripts\//;
 const ROOT_ORCHESTRATORS = /^orchestrators\//;
 
-// Path segments that mark non-source surfaces (data, generated, e2e, docs).
+// Path segments marking non-source surfaces (data, generated, e2e, docs).
 // Consumers extend via gateConfig.newCodeTests.exemptSegments.
 const DEFAULT_EXEMPT_SEGMENTS = [
   'node_modules',
@@ -40,11 +40,13 @@ function exemptSegments() {
   ]);
 }
 
-// Basenames of dev-tool scripts exempt from the new-code test requirement.
-// Consumers list theirs via gateConfig.newCodeTests.infrastructureScripts.
-function infrastructureScripts() {
+// Dev-tool script basenames exempt from the test requirement; consumers list
+// theirs via gateConfig.newCodeTests.infrastructureScripts.
+function isInfrastructureScript(rel) {
   const configured = gateConfig().newCodeTests?.infrastructureScripts;
-  return new Set(Array.isArray(configured) ? configured : []);
+  return (
+    Array.isArray(configured) && configured.includes(posixBasename(rel))
+  );
 }
 
 const LOCKFILES = new Set([
@@ -66,11 +68,6 @@ function escapeRegExp(text) {
 
 function isLoggerFile(base) {
   return base === 'logger.mjs' || base === 'logger.js';
-}
-
-function isInfrastructureScript(rel) {
-  const base = posixBasename(rel);
-  return infrastructureScripts().has(base);
 }
 
 function hasExemptSegment(segments) {

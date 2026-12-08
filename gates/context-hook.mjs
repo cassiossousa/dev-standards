@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // .agents/context lifecycle hook - canonical dev-standards implementation.
-// Wired for SessionStart, PostCompaction, PostToolUse, Stop, SessionEnd.
-// Always exits 0; any internal failure is silent so hooks never break a session.
+// Wired for SessionStart, PostCompaction, PostToolUse, Stop, SessionEnd; always
+// exits 0 and fails silent so hooks never break a session.
 import { execFileSync } from 'node:child_process';
 import {
   existsSync,
@@ -25,10 +25,6 @@ function emit(obj) {
   process.stdout.write(`${JSON.stringify(obj)}\n`);
 }
 
-function bail() {
-  process.exit(0);
-}
-
 function git(args) {
   try {
     return execFileSync('git', args, {
@@ -42,9 +38,7 @@ function git(args) {
   }
 }
 
-// When the global dispatcher already routes to this script, the per-repo
-// .devin/hooks.v1.json copy must stay silent or context injects twice.
-// Candidates: %APPDATA%/devin (Windows) and ~/.config/devin (POSIX).
+// Per-repo hook copies stay silent when the global dispatcher routes here.
 function configCandidates() {
   const bases = [process.env.APPDATA, process.env.USERPROFILE, process.env.HOME]
     .filter(Boolean)
@@ -57,8 +51,7 @@ function configMentionsHook(file) {
     const text = readFileSync(file, 'utf8');
     return text.includes('context-hook') || text.includes('context_hook');
   } catch {
-    // missing/unreadable config - keep checking
-    return false;
+    return false; // missing/unreadable config - keep checking
   }
 }
 
@@ -67,14 +60,12 @@ function deferToGlobal() {
   return configCandidates().some(configMentionsHook);
 }
 
-// The scout skill name differs per repo (hub-context-scout, api-context-scout,
-// ...); consumers declare it in standards.config.json -> contextHook.scoutSkill.
+// Scout skill name is repo-specific: standards.config.json -> contextHook.scoutSkill.
 function scoutSkill() {
   try {
-    const config = JSON.parse(
+    const name = JSON.parse(
       readFileSync(join(projectDir, 'standards.config.json'), 'utf8'),
-    );
-    const name = config?.contextHook?.scoutSkill;
+    )?.contextHook?.scoutSkill;
     return typeof name === 'string' && name !== '' ? name : 'context-scout';
   } catch {
     return 'context-scout';
@@ -158,17 +149,14 @@ function normalizePath(p) {
   return p.replace(/\\/g, '/').replace(/\/+$/, '');
 }
 
-// Only edits inside THIS project arm its scout flag - sibling-repo work
-// must not nudge a scout that has nothing to review.
+// Only edits inside THIS project arm its scout flag - sibling-repo work must not.
 function insideProject(filePath) {
   if (!filePath) return true; // unknown path - assume local, flag anyway
   const file = normalizePath(filePath);
   if (!isAbsolute(file)) return true; // relative path - assume local
   const root = normalizePath(projectDir);
-  if (process.platform === 'win32') {
-    return file.toLowerCase().startsWith(`${root.toLowerCase()}/`);
-  }
-  return file.startsWith(`${root}/`);
+  const fold = (s) => (process.platform === 'win32' ? s.toLowerCase() : s);
+  return fold(file).startsWith(`${fold(root)}/`);
 }
 
 function handlePostToolUse(payload) {
@@ -184,8 +172,7 @@ function handlePostToolUse(payload) {
   }
 }
 
-// The Stop nudge fires only once work is finished: clean tree AND no
-// unpushed commits (@{u}..HEAD == 0); mid-task stops stay silent.
+// The Stop nudge fires once work is finished: clean tree AND nothing unpushed.
 function cleanAndPushed() {
   const status = git(['status', '--porcelain']);
   if (status === null || status !== '') return false;
@@ -221,6 +208,7 @@ function handleSessionEnd() {
   }
 }
 
+
 function readPayload() {
   try {
     return JSON.parse(readFileSync(0, 'utf8'));
@@ -237,16 +225,12 @@ const HANDLERS = {
   SessionEnd: handleSessionEnd,
 };
 
-function main() {
-  const payload = readPayload();
-  if (!payload || !existsSync(contextDir) || deferToGlobal()) bail();
-  const handler = HANDLERS[payload.hook_event_name];
-  if (handler) handler(payload);
-  bail();
-}
-
 try {
-  main();
+  const payload = readPayload();
+  if (payload && existsSync(contextDir) && !deferToGlobal()) {
+    HANDLERS[payload.hook_event_name]?.(payload);
+  }
 } catch {
-  bail();
+  // hooks must never break a session
 }
+process.exit(0);

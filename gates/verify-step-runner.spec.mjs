@@ -13,11 +13,8 @@ import {
   timeoutForStep,
 } from './verify-step-runner.mjs';
 
-const fakeSteps = [
-  { name: 'a', args: [] },
-  { name: 'b', args: [] },
-  { name: 'c', args: [] },
-];
+const fakeSteps = 'abc'.split('').map((name) => ({ name, args: [] }));
+const mkStep = (id, name = id, extra = {}) => ({ id, name, args: [], ...extra });
 const CHECK_COMMAND = 'check';
 const BUILD_STEP = 'build';
 const BUNDLE_STEP = 'check-bundle-budget';
@@ -69,15 +66,12 @@ test('test-scripts receives parallel and keep-going options', () => {
   );
 });
 
-const SPEC_ROOT = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  '..',
-);
-const HAS_ORCHESTRATION_SCRIPT =
-  existsSync(path.join(SPEC_ROOT, 'package.json')) &&
-  'check-script-orchestration' in
-    JSON.parse(readFileSync(path.join(SPEC_ROOT, 'package.json'), 'utf8'))
-      .scripts;
+const SPEC_ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
+const pkgPath = path.join(SPEC_ROOT, 'package.json');
+const pkgScripts = existsSync(pkgPath)
+  ? (JSON.parse(readFileSync(pkgPath, 'utf8')).scripts ?? {})
+  : {};
+const HAS_ORCHESTRATION_SCRIPT = 'check-script-orchestration' in pkgScripts;
 
 test('runStep executes a real quick script and captures its result', {
   // Exercises a consumer npm script - dev-standards has none of its own.
@@ -125,14 +119,9 @@ test('keep-going runs every step and counts all failures', async () => {
 test('sequential keep-going skips steps whose prerequisites failed', async () => {
   const calls = [];
   const steps = [
-    { id: BUILD_STEP, name: BUILD_STEP, args: [] },
-    { id: LINT_STEP, name: LINT_STEP, args: [] },
-    {
-      id: 'bundle',
-      name: BUNDLE_STEP,
-      args: [],
-      dependsOn: [BUILD_STEP],
-    },
+    mkStep(BUILD_STEP),
+    mkStep(LINT_STEP),
+    mkStep('bundle', BUNDLE_STEP, { dependsOn: [BUILD_STEP] }),
   ];
   const run = async (step) => {
     calls.push(step.id);
@@ -170,25 +159,15 @@ test('parallel keep-going runs every step concurrently', async () => {
 test('parallel verification waits for build and coverage prerequisites', async () => {
   const completed = new Set();
   const steps = [
-    { id: BUILD_STEP, name: BUILD_STEP, args: [] },
-    { id: 'scripts', name: CHECK_SCRIPTS, args: [] },
-    {
-      id: 'coverage',
-      name: CHECK_COVERAGE,
+    mkStep(BUILD_STEP),
+    mkStep('scripts', CHECK_SCRIPTS),
+    mkStep('coverage', CHECK_COVERAGE, {
       args: [WORKSPACE_FLAG, UI_WORKSPACE],
-    },
-    {
-      id: 'bundle',
-      name: BUNDLE_STEP,
-      args: [],
-      dependsOn: [BUILD_STEP],
-    },
-    {
-      id: 'diff-coverage',
-      name: 'check-diff-coverage',
-      args: [],
+    }),
+    mkStep('bundle', BUNDLE_STEP, { dependsOn: [BUILD_STEP] }),
+    mkStep('diff-coverage', DIFF_COVERAGE_STEP, {
       dependsOn: ['scripts', 'coverage'],
-    },
+    }),
   ];
   const run = async (step) => {
     if (step.name === BUNDLE_STEP) assert.ok(completed.has(BUILD_STEP));
