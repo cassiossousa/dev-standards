@@ -68,6 +68,15 @@ test('mixed owned and unowned files still produce runs', () => {
   assert.deepEqual(unowned, ['AGENTS.md']);
 });
 
+test('exactly at the threshold still uses related-tests selection', () => {
+  const files = Array.from(
+    { length: FULL_SUITE_FILE_THRESHOLD },
+    (_, i) => `apps/job-tracker/src/f${i}.ts`,
+  );
+  const { runs } = planRuns(files, WORKSPACES);
+  assert.equal(runs[0].fullSuite, false);
+});
+
 test('broad changes escalate to the workspace full suite', () => {
   const files = Array.from(
     { length: FULL_SUITE_FILE_THRESHOLD + 1 },
