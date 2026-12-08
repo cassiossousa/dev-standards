@@ -150,7 +150,8 @@ function main() {
   const jestBin = findJestBin();
   // map (not forEach) runs every workspace before every() short-circuits -
   // a failing workspace must not skip the remaining suites.
-  const allOk = runs.map((run) => runWorkspace(jestBin, run)).every(Boolean);
+  const results = runs.map((run) => runWorkspace(jestBin, run));
+  const allOk = results.every(Boolean);
   return allOk ? 0 : 1;
 }
 
