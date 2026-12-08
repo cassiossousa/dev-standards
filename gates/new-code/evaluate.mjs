@@ -21,7 +21,7 @@ import {
   isTestFilePath,
 } from './targets.mjs';
 
-function createAssertionChecker(root) {
+export function createAssertionChecker(root) {
   const cache = new Map();
   return (rel) => {
     if (!cache.has(rel)) {
@@ -62,7 +62,7 @@ function collectTargetFailures(ctx) {
   return failures;
 }
 
-export function staleAllowlistEntries(entries, targets) {
+function staleAllowlistEntries(entries, targets) {
   return entries.filter(
     (entry) =>
       allowlistEntryAppliesTo(entry, 'test-mapping') &&

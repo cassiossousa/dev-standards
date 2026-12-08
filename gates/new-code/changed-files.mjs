@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 
-export const BASE_REFS = ['origin/main', 'origin/HEAD', 'main'];
+const BASE_REFS = ['origin/main', 'origin/HEAD', 'main'];
 
 export function git(args, cwd) {
   return execFileSync('git', args, {
