@@ -74,28 +74,25 @@ function reportFailure(result, logPath) {
   return 1;
 }
 
-export function main({
-  spawn = spawnLintStaged,
-  logPath = FAILED_LOG,
-  stagedSpawn = spawnStagedTests,
-  stagedScript = STAGED_TESTS_SCRIPT,
-} = {}) {
+// Runs the staged-tests floor first; returns the exit code on failure or
+// null when the commit may proceed to lint-staged.
+function runStagedGateFirst({ logPath, stagedSpawn, stagedScript }) {
   const staged = runStagedTests(stagedSpawn, stagedScript);
-  if (!staged.success) {
-    saveFailedJobs(logPath, ['new-code-tests']);
-    log.error('pre-commit checks failed: new-code-tests');
-    return 1;
-  }
+  if (staged.success) return null;
+  saveFailedJobs(logPath, ['new-code-tests']);
+  log.error('pre-commit checks failed: new-code-tests');
+  return 1;
+}
 
-  // Check for previously failed jobs
+function reportPreviousFailures(logPath) {
   const previousFailures = extractFailedJobs(logPath);
-  if (previousFailures.length > 0) {
-    log.info(`Previous failures detected: ${previousFailures.join(', ')}`);
-    log.info('Running lint-staged with priority on failed checks...');
-  }
+  if (previousFailures.length === 0) return;
+  log.info(`Previous failures detected: ${previousFailures.join(', ')}`);
+  log.info('Running lint-staged with priority on failed checks...');
+}
 
+function finishWithLintStaged(spawn, logPath) {
   const result = runLintStaged(spawn, logPath);
-
   if (result.success) {
     // Clear failed log on success
     saveFailedJobs(logPath, []);
@@ -103,6 +100,23 @@ export function main({
     return 0;
   }
   return reportFailure(result, logPath);
+}
+
+export function main({
+  spawn = spawnLintStaged,
+  logPath = FAILED_LOG,
+  stagedSpawn = spawnStagedTests,
+  stagedScript,
+} = {}) {
+  const stagedExit = runStagedGateFirst({
+    logPath,
+    stagedSpawn,
+    stagedScript,
+  });
+  if (stagedExit !== null) return stagedExit;
+
+  reportPreviousFailures(logPath);
+  return finishWithLintStaged(spawn, logPath);
 }
 
 if (isMainModule(import.meta.url)) {
