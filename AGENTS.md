@@ -1,0 +1,35 @@
+# AGENTS.md — dev-standards
+
+Canonical source of gates, agent rulings, hooks, and reusable CI workflows
+vendored into `cassiossousa` TypeScript repos. Read `README.md` for the
+consumer contract and `sync/README.md` for the manifest schema.
+
+## Rules
+
+- **Edit here, never downstream.** Consumer repos contain vendored copies;
+  their drift gate fails on local edits. Changes land in this repo, then
+  consumers bump the submodule and re-run `sync-standards.mjs apply`.
+- **Deterministic output.** No wall-clock reads, no timestamps in generated
+  files (`.standards-sync.json`, rendered AGENTS.md blocks), stable sort
+  order everywhere. Same discipline as the gates being shared.
+- **Tested gates.** Every script under `sync/` and `gates/` carries
+  `node --test` specs including falsification cases (feed it a known
+  violation, assert it fails). `npm test` is the gate.
+- **Zero new dependencies without approval.** The sync engine and portable
+  gates are dependency-free ESM on purpose — consumers vendor them into
+  repos with different toolchains.
+- **Content stays stack-agnostic.** `gates/`, `hooks/`, `agents/`,
+  `agents-md/` hold TypeScript-repo-agnostic material only. Repo-specific
+  rules (portfolio, job-tracker, API contract) do NOT belong here.
+- Commits land directly on `main`; never force-push `main`.
+
+## Layout
+
+- `sync/` — vendoring + drift engine (`apply` / `check` / `list`).
+- `gates/` — canonical portable gate scripts + specs (populated in phases).
+- `hooks/` — husky hooks, lint-staged, `.devin` hooks, guard/context hooks.
+- `config/` — shared static config (commitlint, tsconfig base).
+- `agents/` — canonical `.agents/skills/` and `.agents/agents/` content.
+- `agents-md/` — AGENTS.md fragments consumers embed between markers.
+- `.github/workflows/` — reusable `workflow_call` jobs; this repo's `ci.yml`
+  dogfoods them.

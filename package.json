@@ -1,0 +1,14 @@
+{
+  "name": "dev-standards",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Canonical gates, agent rulings, hooks, and reusable CI workflows for cassiossousa TypeScript repos. Consumers vendor content via a git submodule + sync-standards.mjs.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test \"sync/**/*.spec.mjs\" \"gates/**/*.spec.mjs\"",
+    "check": "npm test"
+  }
+}

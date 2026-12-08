@@ -1,0 +1,41 @@
+name: node-verify
+
+# Reusable CI job for TypeScript consumer repos. Callers reference it as
+# `uses: cassiossousa/dev-standards/.github/workflows/node-verify.yml@v1`.
+# The checkout includes submodules so `standards:check` drift gates can run
+# inside verify-command when a consumer wires them in.
+
+on:
+  workflow_call:
+    inputs:
+      verify-command:
+        description: Shell command that runs the repo's full local gate (e.g. `npm run verify`)
+        required: true
+        type: string
+      node-version:
+        description: Node.js version for setup-node
+        required: false
+        default: '24'
+        type: string
+      fetch-depth:
+        description: checkout fetch-depth (0 = full history, needed by diff gates)
+        required: false
+        default: '0'
+        type: string
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: ${{ inputs.fetch-depth }}
+          persist-credentials: false
+          submodules: true
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ inputs.node-version }}
+          cache: npm
+      - run: npm ci
+      - run: ${{ inputs.verify-command }}
