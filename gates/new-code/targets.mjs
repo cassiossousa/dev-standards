@@ -206,16 +206,6 @@ export function expectedTestsFor(target) {
   ];
 }
 
-function isScriptSpecNeighbor(file, directory, name) {
-  return (
-    file.startsWith(directory) &&
-    file.split('/').length ===
-      directory.split('/').filter(Boolean).length + 1 &&
-    file.endsWith('.spec.mjs') &&
-    posixBasename(file).includes(name)
-  );
-}
-
 // Changed files that map to `target` as its covering test(s).
 export function coveringTests(target, changedSet) {
   if (isScriptSurface(target)) {
@@ -223,10 +213,16 @@ export function coveringTests(target, changedSet) {
     const directory = scriptSpecDirectory(target);
     const primary = `${directory}${name}.spec.mjs`;
     return [...changedSet]
-      .filter(
-        (file) =>
-          file === primary || isScriptSpecNeighbor(file, directory, name),
-      )
+      .filter((file) => {
+        if (file === primary) return true;
+        return (
+          file.startsWith(directory) &&
+          file.split('/').length ===
+            directory.split('/').filter(Boolean).length + 1 &&
+          file.endsWith('.spec.mjs') &&
+          posixBasename(file).includes(name)
+        );
+      })
       .toSorted();
   }
   const root = workspaceSourceRoot(target);
