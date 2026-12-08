@@ -35,6 +35,6 @@
   helpers, or commented-out code blocks behind.
 - **NO Force-Push to `main`:** never run `git push --force`,
   `--force-with-lease`, or any history-rewriting push against `main`.
-  Commits land directly on `main` for solo-owned repos - fix mistakes with
-  a new commit, and restrict force-pushes to your own unshared feature
+  Fix mistakes with a new commit (or follow the repo's branching/PR
+  policy), and restrict force-pushes to your own unshared feature
   branches.
