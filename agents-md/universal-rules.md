@@ -1,0 +1,40 @@
+## Hard Forbidden Anti-Patterns (Instant Rejection)
+
+- **NO Type/Lint Escape Hatches:** Never write `any`, `@ts-ignore`,
+  `@ts-expect-error`, `@ts-nocheck`, `as unknown as T`, `cast()` to silence
+  the checker, `getattr` tricks, or add `eslint-disable` /
+  `biome-ignore` / `# type: ignore` / `# noqa` / `pylint: disable` comments
+  to make a gate pass - fix the underlying code instead. Narrow unknown
+  data at runtime boundaries. Existing suppressions are debt: remove them
+  by fixing the code, never by silencing the rule.
+- **NO Tautological "Test Theater":** Never write snapshot-only tests or
+  `expect(fn).toHaveBeenCalled()`-style mocks that pass when the core logic
+  is broken. Assert behavior and state.
+- **TDD - NO Behavior Changes Without a Failing-First Test:** Every change
+  to runtime behavior - bug fixes, new features, behavior-affecting
+  refactors - follows red → green → refactor: write the test that captures
+  the intended behavior, RUN it and watch it fail against the current code,
+  then implement, then watch it pass. Bug fixes specifically need a
+  regression test that (1) fails on the broken code and (2) guards the
+  fix. Exempt: docs, config, types-only changes, and test-only changes.
+  When a behavior is genuinely untestable, prove it with the narrowest
+  real check available BEFORE fixing - never ship an unverified fix.
+- **NO Re-Declared Business Constants in Tests:** Specs must not copy
+  production constants, patterns, routes, or storage keys - import them
+  from source so tests fail when the rule drifts.
+- **NO Personal/Sensitive Data Versioned:** CPF, RG, CNH (driver's
+  license), birth date, phone, email, full home address (CEP, street,
+  neighborhood, number), marital status, and demographic/personal answers
+  are PII - they live only in databases and runtime responses, NEVER in
+  tracked files, fixtures, snapshots, mocks, tests, docs, or commit
+  messages. Test fixtures/mocks use synthetic values only. Contact happens
+  via public profiles, not a committed email.
+- **NO Unapproved Dependencies:** Do not install new packages without
+  explicit approval.
+- **NO Ghost Files or Dead Code:** Do not leave unused exports, dead
+  helpers, or commented-out code blocks behind.
+- **NO Force-Push to `main`:** never run `git push --force`,
+  `--force-with-lease`, or any history-rewriting push against `main`.
+  Commits land directly on `main` for solo-owned repos - fix mistakes with
+  a new commit, and restrict force-pushes to your own unshared feature
+  branches.

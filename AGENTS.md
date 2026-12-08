@@ -26,8 +26,12 @@ consumer contract and `sync/README.md` for the manifest schema.
 ## Layout
 
 - `sync/` — vendoring + drift engine (`apply` / `check` / `list`).
-- `gates/` — canonical portable gate scripts + specs (populated in phases).
-- `hooks/` — husky hooks, lint-staged, `.devin` hooks, guard/context hooks.
+- `scripts/` — canonical mirror of consumer `scripts/` trees: portable
+  gates + specs + shared lib + hook implementations (relative imports
+  must resolve identically after vendoring, so this tree mirrors the
+  consumer layout 1:1).
+- `hooks/` — husky hooks, lint-staged, `.devin` hooks (files that do NOT
+  land in consumer `scripts/`).
 - `config/` — shared static config (commitlint, tsconfig base).
 - `agents/` — canonical `.agents/skills/` and `.agents/agents/` content.
 - `agents-md/` — AGENTS.md fragments consumers embed between markers.

@@ -1,0 +1,19 @@
+{
+  "permissions": {
+    "deny": [
+      "Write(.env)",
+      "Write(.env.local)",
+      "Write(**/.env)",
+      "Write(**/.env.local)",
+      "Write(**/.env.*.local)"
+    ],
+    "ask": [
+      "Exec(git push --force",
+      "Exec(git push -f",
+      "Exec(git push --mirror",
+      "Exec(git reset --hard",
+      "Exec(git clean",
+      "Exec(rm -rf"
+    ]
+  }
+}
