@@ -26,10 +26,12 @@ consumer contract and `sync/README.md` for the manifest schema.
 ## Layout
 
 - `sync/` — vendoring + drift engine (`apply` / `check` / `list`).
-- `scripts/` — canonical mirror of consumer `scripts/` trees: portable
-  gates + specs + shared lib + hook implementations (relative imports
-  must resolve identically after vendoring, so this tree mirrors the
-  consumer layout 1:1).
+- `gates/` — canonical mirror of consumer `scripts/` trees: portable
+  gates + specs + shared lib + hook implementations, flat at the top
+  level with consumer-matching subdirs (`pre-push/`, `new-code/`).
+  Relative imports must resolve identically after vendoring, so this
+  tree mirrors the consumer `scripts/` layout 1:1 (consumers typically
+  map `{"from": "gates/", "to": "scripts/"}`).
 - `hooks/` — husky hooks, lint-staged, `.devin` hooks (files that do NOT
   land in consumer `scripts/`).
 - `config/` — shared static config (commitlint, tsconfig base).

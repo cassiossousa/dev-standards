@@ -11,7 +11,7 @@ into place and fails loudly on drift.
 |---|---|
 | `.github/workflows/` | Reusable `workflow_call` CI jobs (`node-verify`, `secrets-scan`, `workflow-security`) plus this repo's own `ci.yml` |
 | `sync/` | `sync-standards.mjs` — the vendoring/drift engine consumers run from the submodule |
-| `scripts/` | Canonical mirror of consumer `scripts/` trees — portable gate scripts + specs + shared lib + hook implementations. Consumers map it (whole or per-file) onto their own `scripts/` |
+| `gates/` | Canonical mirror of consumer `scripts/` trees — portable gate scripts + specs + shared lib + hook implementations (flat files land in consumer `scripts/`, subdirs like `pre-push/`/`new-code/` preserve structure). Consumers map `gates/` → `scripts/` wholesale or file-by-file |
 | `hooks/` | Canonical husky hooks, `lint-staged.config.mjs`, `.devin` hooks — Phase 2/3 |
 | `config/` | Shared static config (`commitlint.config.mjs`, `tsconfig.base.json`) — Phase 2/3 |
 | `agents/` | Canonical `.agents/skills/` + `.agents/agents/` content — Phase 3 |

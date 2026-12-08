@@ -8,7 +8,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "test": "node --test \"sync/**/*.spec.mjs\" \"scripts/**/*.spec.mjs\" \"hooks/**/*.spec.mjs\"",
+    "test": "node --test \"sync/**/*.spec.mjs\" \"gates/**/*.spec.mjs\"",
     "check": "npm test"
   }
 }
