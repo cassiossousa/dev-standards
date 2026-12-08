@@ -64,34 +64,20 @@ function escapeRegExp(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function isLoggerFile(base) {
-  return base === 'logger.mjs' || base === 'logger.js';
-}
-
 function hasExemptSegment(segments) {
   const exempt = exemptSegments();
   return segments.some((seg) => exempt.has(seg));
-}
-
-function hasConfigFile(base) {
-  return base.includes('.config.');
 }
 
 function hasGeneratedApi(rel) {
   return rel.includes('services/api/generated/');
 }
 
-function isLockfile(base) {
-  return LOCKFILES.has(base);
-}
-
 function exemptByBase(base) {
-  return (
-    EXEMPT_EXT.test(base) ||
-    hasConfigFile(base) ||
-    isLockfile(base) ||
-    isLoggerFile(base)
-  );
+  const isConfig = base.includes('.config.');
+  const isLockfile = LOCKFILES.has(base);
+  const isLogger = base === 'logger.mjs' || base === 'logger.js';
+  return EXEMPT_EXT.test(base) || isConfig || isLockfile || isLogger;
 }
 
 function exemptByStructure(rel, segments) {
