@@ -79,8 +79,9 @@ const HAS_ORCHESTRATION_SCRIPT =
     JSON.parse(readFileSync(path.join(SPEC_ROOT, 'package.json'), 'utf8'))
       .scripts;
 
-test('runStep executes a real quick script and captures its result', // Exercises a consumer npm script - dev-standards has none of its own.
-{ skip: !HAS_ORCHESTRATION_SCRIPT }, async () => {
+test('runStep executes a real quick script and captures its result', { // Exercises a consumer npm script - dev-standards has none of its own.
+  skip: !HAS_ORCHESTRATION_SCRIPT,
+}, async () => {
   const step = { name: 'check-script-orchestration', args: [] };
   const result = await runStep(step);
   assert.equal(result.step, step);
