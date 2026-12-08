@@ -3,16 +3,16 @@
 // module stays under the file-size lint budget.
 import path from 'node:path';
 import {
-  collectChangedFiles,
-  collectStagedFiles,
-  resolveBase,
-} from './changed-files.mjs';
-import {
   allowlistEntryAppliesTo,
   allowlistMatches,
   parseAllowlist,
 } from './allowlist.mjs';
 import { fileHasRealAssertion } from './assertions.mjs';
+import {
+  collectChangedFiles,
+  collectStagedFiles,
+  resolveBase,
+} from './changed-files.mjs';
 import { allSpecFiles, importCoveredFiles } from './imports.mjs';
 import {
   coveringTests,
@@ -21,7 +21,7 @@ import {
   isTestFilePath,
 } from './targets.mjs';
 
-function createAssertionChecker(root) {
+export function createAssertionChecker(root) {
   const cache = new Map();
   return (rel) => {
     if (!cache.has(rel)) {
@@ -62,7 +62,7 @@ function collectTargetFailures(ctx) {
   return failures;
 }
 
-export function staleAllowlistEntries(entries, targets) {
+function staleAllowlistEntries(entries, targets) {
   return entries.filter(
     (entry) =>
       allowlistEntryAppliesTo(entry, 'test-mapping') &&
@@ -123,11 +123,7 @@ export function evaluateChangeSet(root, { baseRef, allowlist, staged }) {
     changed,
     changedSet: new Set(changed),
     hasAssertion,
-    importCovered: importCoveredFiles(
-      root,
-      allSpecFiles(root),
-      hasAssertion,
-    ),
+    importCovered: importCoveredFiles(root, allSpecFiles(root), hasAssertion),
   };
   return {
     failures: [...errors, ...collectGateFailures(ctx)],
