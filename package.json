@@ -10,5 +10,9 @@
   "scripts": {
     "test": "node --test \"sync/**/*.spec.mjs\" \"gates/**/*.spec.mjs\"",
     "check": "npm test"
+  },
+  "devDependencies": {
+    "jscpd": "5.4.3",
+    "typescript": "5.9.3"
   }
 }

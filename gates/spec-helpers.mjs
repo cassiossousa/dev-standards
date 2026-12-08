@@ -2,10 +2,28 @@
 // and spawnSync invocation of the script under test.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { ROOT } from './repo-root.mjs';
+
+// Specs pass consumer-relative script paths ('scripts/check-x.mjs'). Inside
+// dev-standards those files live under gates/ instead - resolve whichever
+// tree actually contains the script so one spec file serves both layouts.
+function scriptFsPath(rel) {
+  if (rel.startsWith('scripts/')) {
+    const consumerPath = path.join(ROOT, rel);
+    if (existsSync(consumerPath)) return consumerPath;
+    return path.join(ROOT, 'gates', rel.slice('scripts/'.length));
+  }
+  return path.join(ROOT, rel);
+}
 
 export function makeTmpRoot(prefix, files = {}) {
   const root = mkdtempSync(path.join(tmpdir(), prefix));
@@ -24,7 +42,7 @@ export function writeTree(root, files) {
 export function runScript(root, scriptRelPath, extraArgs = []) {
   return spawnSync(
     process.execPath,
-    [path.join(ROOT, scriptRelPath), '--root', root, ...extraArgs],
+    [scriptFsPath(scriptRelPath), '--root', root, ...extraArgs],
     { encoding: 'utf8' },
   );
 }
@@ -32,10 +50,7 @@ export function runScript(root, scriptRelPath, extraArgs = []) {
 // Runs a repo script in-place (no --root fixture): for specs that exercise
 // the script's real-repo argument handling rather than gate logic.
 export function runRepoScript(scriptRelPath, args = [], options = {}) {
-  return spawnSync(
-    process.execPath,
-    [path.join(ROOT, scriptRelPath), ...args],
-    {
+  return spawnSync(process.execPath, [scriptFsPath(scriptRelPath), ...args], {
       cwd: options.cwd ?? ROOT,
       encoding: 'utf8',
     },
