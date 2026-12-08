@@ -4,12 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { git, makeTmpRoot, writeTree } from '../spec-helpers.mjs';
 import { evaluateChangeSet } from './evaluate.mjs';
-import {
-  EXPORT_V1,
-  EXPORT_W,
-  makeRepo,
-  REAL_SPEC,
-} from './fixtures.mjs';
+import { EXPORT_V1, EXPORT_W, makeRepo, REAL_SPEC } from './fixtures.mjs';
 
 test('returns null when no base ref exists', () => {
   const root = makeTmpRoot('eval-nobase-', { 'a.ts': 'export const a = 1;\n' });

@@ -1,11 +1,6 @@
 // Shared fixtures for check-new-code-tests spec files - synthetic repos and
 // spec-file contents exercising the gate's pass/fail paths.
-import {
-  commitAll,
-  git,
-  makeTmpRoot,
-  writeTree,
-} from '../spec-helpers.mjs';
+import { commitAll, git, makeTmpRoot, writeTree } from '../spec-helpers.mjs';
 
 export const SCRIPT = 'scripts/new-code/check-new-code-tests.mjs';
 export const EXPORT_X = 'export const x = 1;\n';

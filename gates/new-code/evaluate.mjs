@@ -3,16 +3,16 @@
 // module stays under the file-size lint budget.
 import path from 'node:path';
 import {
-  collectChangedFiles,
-  collectStagedFiles,
-  resolveBase,
-} from './changed-files.mjs';
-import {
   allowlistEntryAppliesTo,
   allowlistMatches,
   parseAllowlist,
 } from './allowlist.mjs';
 import { fileHasRealAssertion } from './assertions.mjs';
+import {
+  collectChangedFiles,
+  collectStagedFiles,
+  resolveBase,
+} from './changed-files.mjs';
 import { allSpecFiles, importCoveredFiles } from './imports.mjs';
 import {
   coveringTests,
@@ -123,11 +123,7 @@ export function evaluateChangeSet(root, { baseRef, allowlist, staged }) {
     changed,
     changedSet: new Set(changed),
     hasAssertion,
-    importCovered: importCoveredFiles(
-      root,
-      allSpecFiles(root),
-      hasAssertion,
-    ),
+    importCovered: importCoveredFiles(root, allSpecFiles(root), hasAssertion),
   };
   return {
     failures: [...errors, ...collectGateFailures(ctx)],
