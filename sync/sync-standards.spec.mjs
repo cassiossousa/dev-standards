@@ -208,6 +208,106 @@ describe('apply + check', () => {
   });
 });
 
+describe('profiles', () => {
+  it('expands a named profile into merged file mappings', () => {
+    writeConfig({ version: 1, profile: 'minimal' });
+    const config = loadConfig(root);
+    const targets = new Set(config.files.map((f) => f.to));
+    assert.ok(targets.has('scripts/repo-root.mjs'));
+    assert.ok(targets.has('scripts/verify-all.mjs'));
+    assert.ok(targets.has('orchestrators/script-orchestrator.mjs'));
+    assert.ok(targets.has('.husky'), 'husky hooks map as a directory');
+    assert.ok(!targets.has('scripts/check-ascii.mjs'), 'minimal must not include check gates');
+    assert.ok(!targets.has('.agents/skills/'), 'minimal must not include agent skills');
+  });
+
+  it('resolves extends chains so standard inherits minimal and full inherits standard', () => {
+    writeConfig({ version: 1, profile: 'standard' });
+    const standard = new Set(loadConfig(root).files.map((f) => f.to));
+    assert.ok(standard.has('scripts/repo-root.mjs'), 'standard inherits minimal');
+    assert.ok(standard.has('scripts/check-ascii.mjs'), 'standard adds check gates');
+    assert.ok(!standard.has('.agents/skills'), 'standard excludes agent skills');
+
+    writeConfig({ version: 1, profile: 'full' });
+    const full = new Set(loadConfig(root).files.map((f) => f.to));
+    assert.ok(full.has('scripts/check-ascii.mjs'), 'full inherits standard');
+    assert.ok(full.has('.devin/hooks.v1.json'), 'full inherits standard agent hooks');
+    assert.ok(full.has('.agents/skills'), 'full adds agent skills');
+    assert.ok(full.has('.agents/agents'), 'full adds agent profiles');
+  });
+
+  it('rejects unknown profiles and non-string profile values', () => {
+    writeConfig({ version: 1, profile: 'nope' });
+    assert.throws(() => loadConfig(root), /unknown profile "nope"/);
+    writeConfig({ version: 1, profile: 42 });
+    assert.throws(() => loadConfig(root), /"profile" must be a string/);
+  });
+
+  it('lets explicit files[] override a profile target', () => {
+    writeConfig({
+      version: 1,
+      profile: 'minimal',
+      files: [{ from: 'gates/custom-repo-root.mjs', to: 'scripts/repo-root.mjs' }],
+    });
+    const config = loadConfig(root);
+    const entry = config.files.find((f) => f.to === 'scripts/repo-root.mjs');
+    assert.equal(entry.from, 'gates/custom-repo-root.mjs');
+    assert.equal(config.files.filter((f) => f.to === 'scripts/repo-root.mjs').length, 1);
+  });
+
+  it('still rejects duplicate targets within explicit files[]', () => {
+    writeConfig({
+      version: 1,
+      profile: 'minimal',
+      files: [
+        { from: 'a.mjs', to: 'scripts/dup.mjs' },
+        { from: 'b.mjs', to: 'scripts/dup.mjs' },
+      ],
+    });
+    assert.throws(() => loadConfig(root), /duplicate mapping target/);
+  });
+
+  // Dir mappings arrive with the trailing slash stripped; the engine tells
+  // them apart from file mappings by statSync-ing the source at apply time.
+  // The fixture must therefore materialize known dir sources as directories.
+  const PROFILE_DIR_SOURCES = new Set(['hooks/husky', 'gates/new-code', 'agents/skills', 'agents/agents']);
+
+  function writeProfileFixture(config, { skipSource } = {}) {
+    for (const mapping of config.files) {
+      if (mapping.from === skipSource) continue;
+      if (PROFILE_DIR_SOURCES.has(mapping.from)) {
+        writeStd(`${mapping.from}/probe.txt`, 'probe\n');
+      } else {
+        writeStd(mapping.from, `// ${mapping.from}\n`);
+      }
+    }
+  }
+
+  it('vendors a full profile end-to-end and checks clean', () => {
+    writeConfig({ version: 1, profile: 'minimal' });
+    writeProfileFixture(loadConfig(root));
+    const result = apply(root);
+    assert.ok(result.written > 20, `expected many vendored files, got ${result.written}`);
+    assert.equal(readConsumer('scripts/repo-root.mjs'), '// gates/repo-root.mjs\n');
+    assert.equal(readConsumer('.husky/probe.txt'), 'probe\n');
+    assert.deepEqual(check(root), []);
+  });
+
+  it('fails apply when a profile source is missing (falsification)', () => {
+    writeConfig({ version: 1, profile: 'minimal' });
+    writeProfileFixture(loadConfig(root), { skipSource: 'gates/repo-root.mjs' });
+    assert.throws(() => apply(root), /mapping source not found: \.standards\/gates\/repo-root\.mjs/);
+  });
+
+  it('allows configs with neither profile nor files (agentsMd-only consumers)', () => {
+    writeConfig({ version: 1, submodulePath: '.standards', agentsMd: { file: 'AGENTS.md', fragments: [] } });
+    writeConsumer('AGENTS.md', '# Repo\n');
+    const result = apply(root);
+    assert.equal(result.written, 0);
+    assert.deepEqual(check(root), []);
+  });
+});
+
 describe('agentsMd fragments', () => {
   const agents = [
     '# My Repo',

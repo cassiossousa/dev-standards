@@ -20,6 +20,7 @@ import { fileURLToPath } from 'node:url';
 
 export const LOCKFILE = '.standards-sync.json';
 const MARKER_RE = /<!-- dev-standards:begin ([a-z0-9-]+) -->/g;
+const PROFILES_PATH = fileURLToPath(new URL('./profiles.json', import.meta.url));
 
 function fail(message) {
   const error = new Error(message);
@@ -63,6 +64,51 @@ export function safeRelPath(value, what) {
   return normalized.split(path.sep).join('/').replace(/\/+$/, '');
 }
 
+// Profile catalog is canonical data shipped next to this engine. Consumers
+// reference a profile by name in standards.config.json instead of repeating
+// the same files[] mappings; explicit files[] entries still win on target
+// collisions so repos can always opt out of a single vendored file.
+function loadProfiles() {
+  let parsed;
+  try {
+    parsed = JSON.parse(readFileSync(PROFILES_PATH, 'utf8'));
+  } catch (error) {
+    fail(`cannot load sync/profiles.json: ${error.message}`);
+  }
+  if (parsed.version !== 1 || typeof parsed.profiles !== 'object' || parsed.profiles === null) {
+    fail('sync/profiles.json: unsupported shape (expected {"version":1,"profiles":{...}})');
+  }
+  return parsed.profiles;
+}
+
+// Flattens a profile definition into its effective {from,to} list. A profile
+// is either a bare array of mappings or {extends, files}; `extends` chains
+// resolve parent-first so a child entry overrides a parent entry on the same
+// `to` target (last write wins within the resolved list).
+function resolveProfileEntries(profiles, name, chain = []) {
+  if (chain.includes(name)) {
+    fail(`profile "${name}" extends cycle: ${[...chain, name].join(' -> ')}`);
+  }
+  const definition = profiles[name];
+  if (definition === undefined) {
+    fail(`profile "${name}" not found (referenced by "${chain[chain.length - 1] ?? 'standards.config.json'}")`);
+  }
+  if (Array.isArray(definition)) {
+    return definition;
+  }
+  if (typeof definition === 'object' && definition !== null && Array.isArray(definition.files)) {
+    if (definition.extends !== undefined && typeof definition.extends !== 'string') {
+      fail(`profile "${name}": "extends" must be a profile name string`);
+    }
+    const base =
+      definition.extends === undefined
+        ? []
+        : resolveProfileEntries(profiles, definition.extends, [...chain, name]);
+    return [...base, ...definition.files];
+  }
+  fail(`profile "${name}" must be an array of mappings or {"extends","files"}`);
+}
+
 export function loadConfig(root) {
   const configPath = path.join(root, 'standards.config.json');
   if (!existsSync(configPath)) {
@@ -78,28 +124,53 @@ export function loadConfig(root) {
     fail(`standards.config.json: unsupported version ${JSON.stringify(config.version)} (expected 1)`);
   }
   config.submodulePath = safeRelPath(config.submodulePath ?? '.standards', 'submodulePath');
-  if (!Array.isArray(config.files)) {
+
+  const profiles = loadProfiles();
+  // Profile mappings resolve first; explicit files[] entries are merged on
+  // top so a repo can override any single profile target.
+  const byTarget = new Map();
+  if (config.profile !== undefined) {
+    if (typeof config.profile !== 'string') {
+      fail('standards.config.json: "profile" must be a string');
+    }
+    if (!(config.profile in profiles)) {
+      fail(
+        `standards.config.json: unknown profile "${config.profile}" (known: ${Object.keys(profiles).sort().join(', ')})`,
+      );
+    }
+    const profileEntries = resolveProfileEntries(profiles, config.profile);
+    profileEntries.forEach((entry, index) => {
+      const from = safeRelPath(entry?.from, `profile "${config.profile}" files[${index}].from`);
+      const to = safeRelPath(entry?.to, `profile "${config.profile}" files[${index}].to`);
+      byTarget.set(to, { from, to });
+    });
+  }
+  const explicitFiles = config.files ?? [];
+  if (!Array.isArray(explicitFiles)) {
     fail('standards.config.json: "files" must be an array of {from, to} mappings');
   }
-  const seenTargets = new Set();
-  config.files = config.files.map((entry, index) => {
+  const explicitTargets = new Set();
+  explicitFiles.forEach((entry, index) => {
     if (typeof entry !== 'object' || entry === null) {
       fail(`standards.config.json: files[${index}] must be an object`);
     }
     const from = safeRelPath(entry.from, `files[${index}].from`);
     const to = safeRelPath(entry.to, `files[${index}].to`);
-    if (to === config.submodulePath || to.startsWith(`${config.submodulePath}/`)) {
-      fail(`files[${index}].to must not write inside the submodule path "${config.submodulePath}"`);
-    }
-    if (to === '.git' || to.startsWith('.git/')) {
-      fail(`files[${index}].to must not write inside .git`);
-    }
-    if (seenTargets.has(to)) {
+    if (explicitTargets.has(to)) {
       fail(`standards.config.json: duplicate mapping target "${to}"`);
     }
-    seenTargets.add(to);
-    return { from, to };
+    explicitTargets.add(to);
+    byTarget.set(to, { from, to });
   });
+  config.files = [...byTarget.values()];
+  for (const { to } of config.files) {
+    if (to === config.submodulePath || to.startsWith(`${config.submodulePath}/`)) {
+      fail(`mapping target "${to}" must not write inside the submodule path "${config.submodulePath}"`);
+    }
+    if (to === '.git' || to.startsWith('.git/')) {
+      fail(`mapping target "${to}" must not write inside .git`);
+    }
+  }
   config.agentsMd = config.agentsMd ?? { file: 'AGENTS.md', fragments: [] };
   config.agentsMd.file = safeRelPath(config.agentsMd.file, 'agentsMd.file');
   if (!Array.isArray(config.agentsMd.fragments)) {

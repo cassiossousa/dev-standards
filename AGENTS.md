@@ -21,11 +21,15 @@ consumer contract and `sync/README.md` for the manifest schema.
 - **Content stays stack-agnostic.** `gates/`, `hooks/`, `agents/`,
   `agents-md/` hold TypeScript-repo-agnostic material only. Repo-specific
   rules (portfolio, job-tracker, API contract) do NOT belong here.
-- Commits land directly on `main`; never force-push `main`.
+- **PRs required on `main`.** Branch → PR → merge; `main` rejects direct
+  pushes, force-pushes, and branch deletion via repo rulesets (mirrors the
+  `cassiossousa/eslint` rulesets). Never force-push any branch.
 
 ## Layout
 
-- `sync/` — vendoring + drift engine (`apply` / `check` / `list`).
+- `sync/` — vendoring + drift engine (`apply` / `check` / `list`) and the
+  `profiles.json` catalog of curated `files[]` sets (`minimal`,
+  `standard`, `full`; `standard`/`full` extend their parent).
 - `gates/` — canonical mirror of consumer `scripts/` trees: portable
   gates + specs + shared lib + hook implementations, flat at the top
   level with consumer-matching subdirs (`pre-push/`, `new-code/`).

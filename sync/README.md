@@ -24,6 +24,7 @@ be repo-owned now).
 {
   "version": 1,
   "submodulePath": ".standards",
+  "profile": "standard", // optional - see "Profiles" below
   "files": [
     { "from": "gates/lib/", "to": "scripts/" },
     { "from": "gates/check-ascii.mjs", "to": "scripts/check-ascii.mjs" },
@@ -41,6 +42,31 @@ be repo-owned now).
   }
 }
 ```
+
+`files` may be omitted entirely (agentsMd-only consumers are valid); when
+present it is merged on top of the selected profile.
+
+### Profiles
+
+`"profile"` names a curated mapping set from `sync/profiles.json` so new
+consumers don't hand-pick dozens of `files[]` entries. Available profiles:
+
+- `minimal` — sync libraries, verify-all/pre-commit orchestration, the
+  script orchestrators, husky hooks, lint-staged, and commitlint. Bring
+  your own gates; the engine runs whatever `gateConfig.verify.suites`
+  declares.
+- `standard` — `minimal` plus every portable `check-*` gate, the
+  `new-code/` and diff-coverage machinery, agent guard/context hooks, and
+  `.devin/` hook registrations.
+- `full` — `standard` plus the canonical `.agents/skills/` and
+  `.agents/agents/` content.
+
+Profiles chain via `extends` (child entries override parent entries on the
+same `to` target). Explicit `files[]` entries are applied after the
+profile: an explicit entry whose `to` matches a profile target replaces
+that profile mapping (the opt-out escape hatch), while duplicate `to`
+targets *within* `files[]` are still rejected. `files[]` cannot subtract a
+profile file - pick a smaller profile instead.
 
 ### `files[]`
 

@@ -19,8 +19,11 @@ into place and fails loudly on drift.
 
 ## Adopting in a consumer repo
 
+Full walkthrough: [`docs/adopting.md`](docs/adopting.md). Starter files:
+[`templates/consumer/`](templates/consumer/).
+
 1. Add the submodule: `git submodule add git@github.com:cassiossousa/dev-standards.git .standards`
-2. Write `standards.config.json` at the repo root (schema: [`sync/README.md`](sync/README.md)).
+2. Write `standards.config.json` at the repo root (schema: [`sync/README.md`](sync/README.md)) — pick a `profile` (`minimal`, `standard`, `full`) or list `files[]` explicitly.
 3. Insert any `agentsMd` marker blocks into `AGENTS.md` (see `sync/README.md`).
 4. Run `node .standards/sync/sync-standards.mjs apply` (or add
    `"standards:sync": "node .standards/sync/sync-standards.mjs apply"` and
@@ -28,7 +31,7 @@ into place and fails loudly on drift.
    to `package.json`).
 5. Commit the vendored files + `.standards-sync.json` lockfile.
 6. Wire CI: call the reusable workflows from `.github/workflows/ci.yml`
-   (see the eslint repo for the reference caller).
+   (see `templates/consumer/.github/workflows/ci.yml`).
 
 Updating: bump the submodule (`git submodule update --remote .standards`),
 re-run `apply`, commit. The drift gate (`check`) fails when vendored files,
@@ -42,6 +45,7 @@ the lockfile, or the submodule pin diverge from canonical content.
   cases; `npm test` is the gate.
 - Output must be deterministic: no wall-clock, no timestamps in generated
   files, stable ordering.
-- Changes land directly on `main` (solo owner); never force-push `main`.
+- Changes land via PR — `main` is protected by rulesets (PR required, no
+  force-push on any branch, no branch deletion). Never force-push.
 - Scope is TypeScript repos. `job-tracker-api` (Python) is intentionally out
   of scope for now; the layout does not preclude a later `python/` tree.

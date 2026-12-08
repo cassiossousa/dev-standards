@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "submodulePath": ".standards",
+  "profile": "full",
+  "agentsMd": {
+    "file": "AGENTS.md",
+    "fragments": ["universal-rules", "commit-hygiene", "green-ci"]
+  },
+  "gateConfig": {
+    "verify": {
+      "suites": {
+        "all": ["lint", "typecheck", "test", "build"],
+        "push": ["lint", "typecheck", "test"],
+        "agent": ["lint", "typecheck"]
+      }
+    }
+  }
+}

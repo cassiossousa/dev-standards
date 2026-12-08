@@ -1,0 +1,10 @@
+{
+  "scripts": {
+    "standards:sync": "node .standards/sync/sync-standards.mjs apply",
+    "check-standards-drift": "node .standards/sync/sync-standards.mjs check",
+    "verify": "node scripts/verify-all.mjs --parallel --keep-going",
+    "verify-all": "node scripts/verify-all.mjs --parallel --keep-going",
+    "verify-pre-commit": "node scripts/verify-pre-commit.mjs",
+    "verify-pre-push": "node scripts/verify-all.mjs --suite push"
+  }
+}
