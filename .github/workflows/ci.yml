@@ -18,12 +18,12 @@ concurrency:
 
 jobs:
   verify:
-    uses: ./.github/workflows/node-verify.yml
+    uses: $/.github/workflows/node-verify.yml
     with:
       verify-command: npm test
 
   secrets:
-    uses: ./.github/workflows/secrets-scan.yml
+    uses: $/.github/workflows/secrets-scan.yml
 
   workflows:
-    uses: ./.github/workflows/workflow-security.yml
+    uses: $/.github/workflows/workflow-security.yml
