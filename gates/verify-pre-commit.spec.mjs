@@ -7,11 +7,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { extractFailedJobs } from '../orchestrators/auto-prioritize.mjs';
-import {
-  main,
-  runLintStaged,
-  runStagedTests,
-} from './verify-pre-commit.mjs';
+import { main, runLintStaged, runStagedTests } from './verify-pre-commit.mjs';
 
 function tempLog(content = '') {
   const dir = mkdtempSync(path.join(tmpdir(), 'pre-commit-check-'));
@@ -114,24 +110,14 @@ test('main blocks before lint-staged when the staged gate fails', () => {
   assert.equal(readFileSync(logPath, 'utf8'), 'FAIL new-code-tests');
 });
 
-test('main proceeds to lint-staged when the staged gate passes', () => {
-  const logPath = tempLog();
-  const code = main({
-    spawn: OK_SPAWN,
-    logPath,
-    stagedSpawn: OK_STAGED,
-    stagedScript: fileURLToPath(import.meta.url),
-  });
-  assert.equal(code, 0);
-});
-
-test('main proceeds when the staged gate script is absent', () => {
-  const logPath = tempLog();
-  const code = main({
-    spawn: OK_SPAWN,
-    logPath,
-    stagedSpawn: FAIL_STAGED,
-    stagedScript: MISSING_SCRIPT,
-  });
-  assert.equal(code, 0);
+test('main proceeds to lint-staged when the staged gate passes or is absent', () => {
+  const stagedScript = fileURLToPath(import.meta.url);
+  for (const [label, opts] of [
+    ['gate passes', { stagedSpawn: OK_STAGED, stagedScript }],
+    ['gate absent', { stagedSpawn: FAIL_STAGED, stagedScript: MISSING_SCRIPT }],
+  ]) {
+    const logPath = tempLog();
+    const code = main({ spawn: OK_SPAWN, logPath, ...opts });
+    assert.equal(code, 0, label);
+  }
 });

@@ -37,6 +37,14 @@ const REAL_SPEC =
 
 const STUB_SPEC = `${SPEC_TEST_IMPORT}${SPEC_TEST_OPEN}  // no assertion here\n});\n`;
 
+const IMPORTING_SPEC =
+  SPEC_TEST_IMPORT +
+  "import assert from 'node:assert/strict';\n" +
+  "import { x } from './impl';\n" +
+  SPEC_TEST_OPEN +
+  '  assert.equal(x, 1);\n' +
+  '});\n';
+
 test('gate passes when a committed src change lands with its spec', () => {
   const root = makeRepo(
     { 'apps/demo/src/index.ts': EXPORT_V1 },
@@ -198,18 +206,11 @@ test('untracked files count toward the changed set', () => {
 });
 
 test('import coverage: an unchanged spec that imports the target counts', () => {
-  const importingSpec =
-    SPEC_TEST_IMPORT +
-    "import assert from 'node:assert/strict';\n" +
-    "import { x } from './impl';\n" +
-    SPEC_TEST_OPEN +
-    '  assert.equal(x, 1);\n' +
-    '});\n';
-  const touchedSpec = `${importingSpec}// touched in this change\n`;
+  const touchedSpec = `${IMPORTING_SPEC}// touched in this change\n`;
   const root = makeRepo(
     {
       'apps/demo/src/lib/impl.ts': EXPORT_X,
-      'apps/demo/src/lib/coverage.spec.ts': importingSpec,
+      'apps/demo/src/lib/coverage.spec.ts': IMPORTING_SPEC,
     },
     {
       'apps/demo/src/lib/impl.ts': EXPORT_W,
@@ -224,17 +225,10 @@ test('import coverage: an unchanged spec that imports the target counts', () => 
 test('tripwire: a target change with no test file in the diff fails', () => {
   // impl.ts is covered on disk by an unchanged spec via import reachability,
   // but the diff itself stages no test - the tripwire must still fail.
-  const importingSpec =
-    SPEC_TEST_IMPORT +
-    "import assert from 'node:assert/strict';\n" +
-    "import { x } from './impl';\n" +
-    SPEC_TEST_OPEN +
-    '  assert.equal(x, 1);\n' +
-    '});\n';
   const root = makeRepo(
     {
       'apps/demo/src/lib/impl.ts': EXPORT_X,
-      'apps/demo/src/lib/coverage.spec.ts': importingSpec,
+      'apps/demo/src/lib/coverage.spec.ts': IMPORTING_SPEC,
     },
     { 'apps/demo/src/lib/impl.ts': EXPORT_W },
   );
@@ -243,34 +237,40 @@ test('tripwire: a target change with no test file in the diff fails', () => {
   assert.match(result.stderr, /no test file with a real assertion/);
 });
 
-test('tripwire: a stub spec in the diff does not satisfy the floor', () => {
-  const root = makeRepo(
-    { 'apps/demo/src/index.ts': EXPORT_V1 },
+test('tripwire: only a real, relevant spec satisfies the floor', () => {
+  const cases = [
     {
-      'apps/demo/src/feature/widget.ts': EXPORT_W,
-      'apps/demo/src/feature/widget.spec.ts': STUB_SPEC,
+      label: 'stub spec',
+      spec: { 'apps/demo/src/feature/widget.spec.ts': STUB_SPEC },
+      tripwireFails: true,
     },
-  );
-  const result = runScript(root, SCRIPT);
-  assert.equal(result.status, 1);
-  assert.match(result.stderr, /no test file with a real assertion/);
-});
-
-test('tripwire: an unrelated real spec unblocks the floor only', () => {
-  const root = makeRepo(
-    { 'apps/demo/src/index.ts': EXPORT_V1 },
     {
-      'apps/demo/src/feature/widget.ts': EXPORT_W,
-      'apps/demo/src/other/notes.spec.ts': REAL_SPEC,
+      label: 'unrelated spec',
+      spec: { 'apps/demo/src/other/notes.spec.ts': REAL_SPEC },
+      tripwireFails: false,
     },
-  );
-  const result = runScript(root, SCRIPT);
-  assert.equal(result.status, 1);
-  // The tripwire passes (a real spec is in the diff) but per-target
-  // mapping still fails: notes.spec.ts neither stem-matches nor imports
-  // widget.ts.
-  assert.doesNotMatch(result.stderr, /no test file with a real assertion/);
-  assert.match(result.stderr, /widget\.ts has no covering test/);
+  ];
+  for (const { label, spec, tripwireFails } of cases) {
+    const root = makeRepo(
+      { 'apps/demo/src/index.ts': EXPORT_V1 },
+      { 'apps/demo/src/feature/widget.ts': EXPORT_W, ...spec },
+    );
+    const result = runScript(root, SCRIPT);
+    assert.equal(result.status, 1, label);
+    if (tripwireFails) {
+      assert.match(result.stderr, /no test file with a real assertion/, label);
+    } else {
+      // The tripwire passes (a real spec is in the diff) but per-target
+      // mapping still fails: notes.spec.ts neither stem-matches nor
+      // imports widget.ts.
+      assert.doesNotMatch(
+        result.stderr,
+        /no test file with a real assertion/,
+        label,
+      );
+      assert.match(result.stderr, /widget\.ts has no covering test/, label);
+    }
+  }
 });
 
 test('--staged judges only the staged set', () => {
