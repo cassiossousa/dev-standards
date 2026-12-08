@@ -1,0 +1,25 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    uses: cassiossousa/dev-standards/.github/workflows/node-verify.yml@v1
+    with:
+      verify-command: npm run verify
+
+  secrets:
+    uses: cassiossousa/dev-standards/.github/workflows/secrets-scan.yml@v1
+
+  workflows:
+    uses: cassiossousa/dev-standards/.github/workflows/workflow-security.yml@v1
