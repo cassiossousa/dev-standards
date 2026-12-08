@@ -21,9 +21,11 @@ consumer contract and `sync/README.md` for the manifest schema.
 - **Content stays stack-agnostic.** `gates/`, `hooks/`, `agents/`,
   `agents-md/` hold TypeScript-repo-agnostic material only. Repo-specific
   rules (portfolio, job-tracker, API contract) do NOT belong here.
-- **PRs required on `main`.** Branch → PR → merge; `main` rejects direct
-  pushes, force-pushes, and branch deletion via repo rulesets (mirrors the
-  `cassiossousa/eslint` rulesets). Never force-push any branch.
+- **PRs required on `main`, squash-merge only.** Branch → PR → squash
+  merge; `main` rejects direct pushes, force-pushes, and branch deletion
+  via repo rulesets, and the repo settings allow only squash merges (merge
+  commits and rebases are disabled, mirroring `cassiossousa/eslint`).
+  Never force-push any branch.
 
 ## Layout
 
