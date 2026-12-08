@@ -61,23 +61,20 @@ test('every suite step names a real package.json script', () => {
   }
 });
 
-test(
-  'verify:* npm scripts delegate to the runner',
-  { skip: pkgScripts['verify-all'] === undefined },
-  () => {
+test('verify:* npm scripts delegate to the runner', {
+  skip: pkgScripts['verify-all'] === undefined,
+}, () => {
   assert.ok(pkgScripts['verify-all'].includes(VERIFY_ALL_SCRIPT));
   assert.ok(
     pkgScripts['verify-push'].includes(
       `${VERIFY_ALL_SCRIPT} --suite ${PUSH_SUITE}`,
     ),
   );
-  },
-);
+});
 
-test(
-  'parseArgs defaults to fail-fast, suite all, and accepts flags',
-  { skip: !HAS_SUITES },
-  () => {
+test('parseArgs defaults to fail-fast, suite all, and accepts flags', {
+  skip: !HAS_SUITES,
+}, () => {
   assert.deepEqual(parseArgs([]), {
     keepGoing: false,
     suite: 'all',
@@ -100,8 +97,7 @@ test(
     suite: 'all',
     parallel: true,
   });
-  },
-);
+});
 
 test('parseArgs rejects unknown arguments and suites', () => {
   assert.match(parseArgs(['--bogus']).error, /unknown argument/);
@@ -153,10 +149,7 @@ test('parallel flags cascade only to scripts that implement nested fan-out', () 
   );
 });
 
-test(
-  'push suite is the verify-push step set',
-  { skip: !HAS_SUITES },
-  () => {
+test('push suite is the verify-push step set', { skip: !HAS_SUITES }, () => {
   assert.equal(VERIFY_SUITES.push, VERIFY_PUSH_STEPS);
   assert.ok(VERIFY_PUSH_STEPS.length < VERIFY_ALL_STEPS.length);
   const pushOnly = VERIFY_PUSH_STEPS.filter(
@@ -166,13 +159,11 @@ test(
     pushOnly.map((s) => s.name),
     ['check-diff-coverage'],
   );
-  },
-);
+});
 
-test(
-  'parallel suite marks output-consuming steps with prerequisites',
-  { skip: !HAS_SUITES },
-  () => {
+test('parallel suite marks output-consuming steps with prerequisites', {
+  skip: !HAS_SUITES,
+}, () => {
   const build = VERIFY_ALL_STEPS.find((step) => step.name === 'build');
   const bundle = VERIFY_ALL_STEPS.find(
     (step) => step.name === 'check-bundle-budget',
@@ -186,8 +177,7 @@ test(
     (step) => step.name === 'check-diff-coverage',
   );
   assert.deepEqual(pushCoverage.dependsOn, [pushScripts.id]);
-  },
-);
+});
 
 test('stepLabel renders the npm invocation', () => {
   assert.equal(

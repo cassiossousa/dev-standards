@@ -51,10 +51,9 @@ export function runScript(root, scriptRelPath, extraArgs = []) {
 // the script's real-repo argument handling rather than gate logic.
 export function runRepoScript(scriptRelPath, args = [], options = {}) {
   return spawnSync(process.execPath, [scriptFsPath(scriptRelPath), ...args], {
-      cwd: options.cwd ?? ROOT,
-      encoding: 'utf8',
-    },
-  );
+    cwd: options.cwd ?? ROOT,
+    encoding: 'utf8',
+  });
 }
 
 // One-call fixture+run for the check-* gate specs: builds a tmp tree from

@@ -69,26 +69,24 @@ test('test-scripts receives parallel and keep-going options', () => {
   );
 });
 
-const SPEC_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const HAS_ORCHESTRATION_SCRIPT = existsSync(
-  path.join(SPEC_ROOT, 'package.json'),
-) &&
+const SPEC_ROOT = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '..',
+);
+const HAS_ORCHESTRATION_SCRIPT =
+  existsSync(path.join(SPEC_ROOT, 'package.json')) &&
   'check-script-orchestration' in
     JSON.parse(readFileSync(path.join(SPEC_ROOT, 'package.json'), 'utf8'))
       .scripts;
 
-test(
-  'runStep executes a real quick script and captures its result',
-  // Exercises a consumer npm script - dev-standards has none of its own.
-  { skip: !HAS_ORCHESTRATION_SCRIPT },
-  async () => {
-    const step = { name: 'check-script-orchestration', args: [] };
-    const result = await runStep(step);
-    assert.equal(result.step, step);
-    assert.equal(result.code, 0);
-    assert.match(result.tail, /script orchestration: passed/);
-  },
-);
+test('runStep executes a real quick script and captures its result', // Exercises a consumer npm script - dev-standards has none of its own.
+{ skip: !HAS_ORCHESTRATION_SCRIPT }, async () => {
+  const step = { name: 'check-script-orchestration', args: [] };
+  const result = await runStep(step);
+  assert.equal(result.step, step);
+  assert.equal(result.code, 0);
+  assert.match(result.tail, /script orchestration: passed/);
+});
 
 function fakeRun(codes) {
   const calls = [];
