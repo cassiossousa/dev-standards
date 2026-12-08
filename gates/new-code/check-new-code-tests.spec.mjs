@@ -205,14 +205,94 @@ test('import coverage: an unchanged spec that imports the target counts', () => 
     SPEC_TEST_OPEN +
     '  assert.equal(x, 1);\n' +
     '});\n';
+  const touchedSpec = `${importingSpec}// touched in this change\n`;
   const root = makeRepo(
     {
       'apps/demo/src/lib/impl.ts': EXPORT_X,
-      'apps/demo/src/lib/impl.spec.ts': importingSpec,
+      'apps/demo/src/lib/coverage.spec.ts': importingSpec,
+    },
+    {
+      'apps/demo/src/lib/impl.ts': EXPORT_W,
+      // Non-stem spec name: only import reachability can cover impl.ts.
+      'apps/demo/src/lib/coverage.spec.ts': touchedSpec,
+    },
+  );
+  const result = runScript(root, SCRIPT);
+  assert.equal(result.status, 0, result.stderr);
+});
+
+test('tripwire: a target change with no test file in the diff fails', () => {
+  // impl.ts is covered on disk by an unchanged spec via import reachability,
+  // but the diff itself stages no test - the tripwire must still fail.
+  const importingSpec =
+    SPEC_TEST_IMPORT +
+    "import assert from 'node:assert/strict';\n" +
+    "import { x } from './impl';\n" +
+    SPEC_TEST_OPEN +
+    '  assert.equal(x, 1);\n' +
+    '});\n';
+  const root = makeRepo(
+    {
+      'apps/demo/src/lib/impl.ts': EXPORT_X,
+      'apps/demo/src/lib/coverage.spec.ts': importingSpec,
     },
     { 'apps/demo/src/lib/impl.ts': EXPORT_W },
   );
   const result = runScript(root, SCRIPT);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /no test file with a real assertion/);
+});
+
+test('tripwire: a stub spec in the diff does not satisfy the floor', () => {
+  const root = makeRepo(
+    { 'apps/demo/src/index.ts': EXPORT_V1 },
+    {
+      'apps/demo/src/feature/widget.ts': EXPORT_W,
+      'apps/demo/src/feature/widget.spec.ts': STUB_SPEC,
+    },
+  );
+  const result = runScript(root, SCRIPT);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /no test file with a real assertion/);
+});
+
+test('tripwire: an unrelated real spec unblocks the floor only', () => {
+  const root = makeRepo(
+    { 'apps/demo/src/index.ts': EXPORT_V1 },
+    {
+      'apps/demo/src/feature/widget.ts': EXPORT_W,
+      'apps/demo/src/other/notes.spec.ts': REAL_SPEC,
+    },
+  );
+  const result = runScript(root, SCRIPT);
+  assert.equal(result.status, 1);
+  // The tripwire passes (a real spec is in the diff) but per-target
+  // mapping still fails: notes.spec.ts neither stem-matches nor imports
+  // widget.ts.
+  assert.doesNotMatch(result.stderr, /no test file with a real assertion/);
+  assert.match(result.stderr, /widget\.ts has no covering test/);
+});
+
+test('--staged judges only the staged set', () => {
+  const root = makeRepo({ 'apps/demo/src/index.ts': EXPORT_V1 });
+  writeTree(root, {
+    'apps/demo/src/feature/widget.ts': EXPORT_W,
+    'apps/demo/src/feature/widget.spec.ts': REAL_SPEC,
+  });
+  // Stage the source file only: the unstaged spec must not count.
+  git(root, ['add', 'apps/demo/src/feature/widget.ts']);
+  const partial = runScript(root, SCRIPT, ['--staged']);
+  assert.equal(partial.status, 1);
+  assert.match(partial.stderr, /no test file with a real assertion/);
+
+  git(root, ['add', 'apps/demo/src/feature/widget.spec.ts']);
+  const full = runScript(root, SCRIPT, ['--staged']);
+  assert.equal(full.status, 0, full.stderr);
+});
+
+test('--staged passes on an empty index', () => {
+  const root = makeRepo({ 'apps/demo/src/index.ts': EXPORT_V1 });
+  const result = runScript(root, SCRIPT, ['--staged']);
   assert.equal(result.status, 0, result.stderr);
 });
 
