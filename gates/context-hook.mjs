@@ -208,7 +208,6 @@ function handleSessionEnd() {
   }
 }
 
-
 function readPayload() {
   try {
     return JSON.parse(readFileSync(0, 'utf8'));

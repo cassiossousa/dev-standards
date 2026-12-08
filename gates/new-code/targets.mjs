@@ -44,9 +44,7 @@ function exemptSegments() {
 // theirs via gateConfig.newCodeTests.infrastructureScripts.
 function isInfrastructureScript(rel) {
   const configured = gateConfig().newCodeTests?.infrastructureScripts;
-  return (
-    Array.isArray(configured) && configured.includes(posixBasename(rel))
-  );
+  return Array.isArray(configured) && configured.includes(posixBasename(rel));
 }
 
 const LOCKFILES = new Set([

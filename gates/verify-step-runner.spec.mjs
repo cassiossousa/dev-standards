@@ -14,7 +14,12 @@ import {
 } from './verify-step-runner.mjs';
 
 const fakeSteps = 'abc'.split('').map((name) => ({ name, args: [] }));
-const mkStep = (id, name = id, extra = {}) => ({ id, name, args: [], ...extra });
+const mkStep = (id, name = id, extra = {}) => ({
+  id,
+  name,
+  args: [],
+  ...extra,
+});
 const CHECK_COMMAND = 'check';
 const BUILD_STEP = 'build';
 const BUNDLE_STEP = 'check-bundle-budget';
