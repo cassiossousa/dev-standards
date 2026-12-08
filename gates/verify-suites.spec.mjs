@@ -6,15 +6,18 @@ import test from 'node:test';
 import { parseSteps } from './verify-suites.mjs';
 
 test('parseSteps parses string tokens into id-tagged steps', () => {
-  assert.deepEqual(parseSteps(['check-fast', 'check-coverage|--|--runInBand']), [
-    { name: 'check-fast', args: [], dependsOn: [], id: 'check-fast|' },
-    {
-      name: 'check-coverage',
-      args: ['--', '--runInBand'],
-      dependsOn: [],
-      id: 'check-coverage|--|--runInBand',
-    },
-  ]);
+  assert.deepEqual(
+    parseSteps(['check-fast', 'check-coverage|--|--runInBand']),
+    [
+      { name: 'check-fast', args: [], dependsOn: [], id: 'check-fast|' },
+      {
+        name: 'check-coverage',
+        args: ['--', '--runInBand'],
+        dependsOn: [],
+        id: 'check-coverage|--|--runInBand',
+      },
+    ],
+  );
 });
 
 test('parseSteps reads object entries and resolves dependsOn names to ids', () => {

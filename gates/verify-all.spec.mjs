@@ -58,39 +58,36 @@ test('every suite step names a real package.json script', () => {
   }
 });
 
-test(
-  'parseArgs defaults to fail-fast, suite all, and accepts flags',
-  () => {
-    assert.deepEqual(parseArgs([], FIXTURE_SUITES), {
-      keepGoing: false,
-      suite: 'all',
-    });
-    assert.deepEqual(parseArgs([KEEP_GOING_FLAG], FIXTURE_SUITES), {
+test('parseArgs defaults to fail-fast, suite all, and accepts flags', () => {
+  assert.deepEqual(parseArgs([], FIXTURE_SUITES), {
+    keepGoing: false,
+    suite: 'all',
+  });
+  assert.deepEqual(parseArgs([KEEP_GOING_FLAG], FIXTURE_SUITES), {
+    keepGoing: true,
+    suite: 'all',
+  });
+  assert.deepEqual(
+    parseArgs([SUITE_FLAG, PUSH_SUITE, KEEP_GOING_FLAG], FIXTURE_SUITES),
+    {
+      keepGoing: true,
+      suite: 'push',
+    },
+  );
+  assert.deepEqual(
+    parseArgs([KEEP_GOING_FLAG, PARALLEL_FLAG], FIXTURE_SUITES),
+    {
       keepGoing: true,
       suite: 'all',
-    });
-    assert.deepEqual(
-      parseArgs([SUITE_FLAG, PUSH_SUITE, KEEP_GOING_FLAG], FIXTURE_SUITES),
-      {
-        keepGoing: true,
-        suite: 'push',
-      },
-    );
-    assert.deepEqual(
-      parseArgs([KEEP_GOING_FLAG, PARALLEL_FLAG], FIXTURE_SUITES),
-      {
-        keepGoing: true,
-        suite: 'all',
-        parallel: true,
-      },
-    );
-    assert.deepEqual(parseArgs([PARALLEL_FLAG], FIXTURE_SUITES), {
-      keepGoing: false,
-      suite: 'all',
       parallel: true,
-    });
-  },
-);
+    },
+  );
+  assert.deepEqual(parseArgs([PARALLEL_FLAG], FIXTURE_SUITES), {
+    keepGoing: false,
+    suite: 'all',
+    parallel: true,
+  });
+});
 
 test('parseArgs rejects unknown arguments and suites', () => {
   assert.match(parseArgs(['--bogus']).error, /unknown argument/);

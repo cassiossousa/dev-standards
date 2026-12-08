@@ -6,11 +6,7 @@ import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import {
-  checkWorkspace,
-  matchGlob,
-  partitionFiles,
-} from './check-tree.mjs';
+import { checkWorkspace, matchGlob, partitionFiles } from './check-tree.mjs';
 import { runRepoScript, withGitRepo } from './spec-helpers.mjs';
 
 const SRC_TS_GLOB = 'src/**/*.ts';
@@ -180,4 +176,3 @@ test('pass: untracked files are invisible to the gate', () => {
     assert.equal(result.status, 0, result.stderr);
   });
 });
-
