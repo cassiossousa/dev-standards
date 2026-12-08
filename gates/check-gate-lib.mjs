@@ -1,8 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
-import { createLogger } from './logger.mjs';
 import { gateConfig } from './gate-config.mjs';
+import { createLogger } from './logger.mjs';
 import { resolveRootArg } from './repo-root.mjs';
 import { walk } from './walk.mjs';
 

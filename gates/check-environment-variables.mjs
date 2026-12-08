@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { createLogger } from './logger.mjs';
 import { gateConfig } from './gate-config.mjs';
+import { createLogger } from './logger.mjs';
 import { resolveRootArg } from './repo-root.mjs';
 import { walk } from './walk.mjs';
 
@@ -106,10 +106,7 @@ function documentedVars(examplePath) {
 }
 
 function checkApp(appDir) {
-  const appName = path
-    .relative(ROOT, appDir)
-    .split(path.sep)
-    .join('/');
+  const appName = path.relative(ROOT, appDir).split(path.sep).join('/');
   const examplePath = path.join(appDir, '.env.example');
   const referenced = referencedVars(appDir);
   const documented = documentedVars(examplePath);

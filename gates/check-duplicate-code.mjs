@@ -3,8 +3,8 @@ import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { createLogger } from './logger.mjs';
 import { gateConfig } from './gate-config.mjs';
+import { createLogger } from './logger.mjs';
 import { resolveRootArg, workspaceDirs } from './repo-root.mjs';
 
 // Clone gate: jscpd over the consumer's source dirs. jscpd takes explicit

@@ -14,8 +14,8 @@
 // Use `node scripts/check-diff-size.mjs --base <ref> --warn <n> --fail <n>
 // --marker <string>`; `--root <dir>` points the gate at a fixture tree in specs.
 import { execFileSync } from 'node:child_process';
-import { createLogger } from './logger.mjs';
 import { gateConfig } from './gate-config.mjs';
+import { createLogger } from './logger.mjs';
 import { resolveRootArg } from './repo-root.mjs';
 import { invokedAsScript } from './script-cli.mjs';
 

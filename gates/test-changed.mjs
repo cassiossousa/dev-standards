@@ -2,8 +2,8 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createLogger } from './logger.mjs';
 import { gateConfig } from './gate-config.mjs';
+import { createLogger } from './logger.mjs';
 
 // Dev accelerator, NOT a gate: runs only the Jest specs related to the
 // working-tree changes via --findRelatedTests, instead of the full suite.
@@ -26,9 +26,7 @@ const JEST_WORKSPACES = (
   Array.isArray(gateConfig().testChanged?.jestWorkspaces)
     ? gateConfig().testChanged.jestWorkspaces
     : []
-).filter(
-  (w) => typeof w?.prefix === 'string' && typeof w?.config === 'string',
-);
+).filter((w) => typeof w?.prefix === 'string' && typeof w?.config === 'string');
 
 function git(args) {
   return execFileSync('git', args, {

@@ -185,14 +185,12 @@ test('pass: untracked files are invisible to the gate', () => {
 
 // Loads every scripts/tree-rules/*.mjs module and runs the engine against
 // the real repo - proves the shipped rules parse and the tree stays clean.
-test(
-  'real tree: all rule modules load and the repo passes',
+test('real tree: all rule modules load and the repo passes', {
   // Only consumers own scripts/tree-rules/ - dev-standards has none.
-  { skip: !existsSync(path.join(ROOT, 'scripts', 'tree-rules')) },
-  async () => {
-    const { rules, violations, fileCount } = await runTreeCheck(ROOT);
-    assert.ok(rules.length >= 6);
-    assert.deepEqual(violations, []);
-    assert.ok(fileCount > 0);
-  },
-);
+  skip: !existsSync(path.join(ROOT, 'scripts', 'tree-rules')),
+}, async () => {
+  const { rules, violations, fileCount } = await runTreeCheck(ROOT);
+  assert.ok(rules.length >= 6);
+  assert.deepEqual(violations, []);
+  assert.ok(fileCount > 0);
+});

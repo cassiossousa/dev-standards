@@ -10,8 +10,8 @@ import {
   scanEntries,
   tsSourceFile,
 } from './check-gate-lib.mjs';
-import { createLogger } from './logger.mjs';
 import { gateConfig } from './gate-config.mjs';
+import { createLogger } from './logger.mjs';
 
 // Gate: giant module-level array/object literals are data that wants to
 // live in a data file, a generated artifact, or a typed fixture - not

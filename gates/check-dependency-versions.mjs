@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { createLogger } from './logger.mjs';
 import { gateConfig } from './gate-config.mjs';
+import { createLogger } from './logger.mjs';
 import { resolveRootArg, workspaceDirs } from './repo-root.mjs';
 
 // Gate: a dependency declared by two or more workspaces ("shared") must
@@ -20,7 +20,9 @@ const DEP_SECTIONS = ['dependencies', 'devDependencies', 'peerDependencies'];
 
 const configured = gateConfig().dependencyVersions?.allowlist;
 const ALLOWLIST = new Map(
-  configured && typeof configured === 'object' ? Object.entries(configured) : [],
+  configured && typeof configured === 'object'
+    ? Object.entries(configured)
+    : [],
 );
 
 function workspacePackageJsons(root) {
