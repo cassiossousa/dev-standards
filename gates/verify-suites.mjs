@@ -29,7 +29,7 @@ function parseStep(entry) {
   };
 }
 
-export function parseSteps(list) {
+function parseSteps(list) {
   const steps = list
     .map(parseStep)
     .filter((step) => step !== null && step.name !== '')

@@ -14,12 +14,9 @@ import {
 } from './verify-step-runner.mjs';
 
 const fakeSteps = 'abc'.split('').map((name) => ({ name, args: [] }));
-const mkStep = (id, name = id, extra = {}) => ({
-  id,
-  name,
-  args: [],
-  ...extra,
-});
+function mkStep(id, name = id, extra = {}) {
+  return { id, name, args: [], ...extra };
+}
 const CHECK_COMMAND = 'check';
 const BUILD_STEP = 'build';
 const BUNDLE_STEP = 'check-bundle-budget';
@@ -78,16 +75,18 @@ const pkgScripts = existsSync(pkgPath)
   : {};
 const HAS_ORCHESTRATION_SCRIPT = 'check-script-orchestration' in pkgScripts;
 
-test('runStep executes a real quick script and captures its result', {
-  // Exercises a consumer npm script - dev-standards has none of its own.
-  skip: !HAS_ORCHESTRATION_SCRIPT,
-}, async () => {
-  const step = { name: 'check-script-orchestration', args: [] };
-  const result = await runStep(step);
-  assert.equal(result.step, step);
-  assert.equal(result.code, 0);
-  assert.match(result.tail, /script orchestration: passed/);
-});
+// Exercises a consumer npm script - dev-standards has none of its own.
+const orchestrationTest = HAS_ORCHESTRATION_SCRIPT ? test : test.skip;
+orchestrationTest(
+  'runStep executes a real quick script and captures its result',
+  async () => {
+    const step = { name: 'check-script-orchestration', args: [] };
+    const result = await runStep(step);
+    assert.equal(result.step, step);
+    assert.equal(result.code, 0);
+    assert.match(result.tail, /script orchestration: passed/);
+  },
+);
 
 function fakeRun(codes) {
   const calls = [];

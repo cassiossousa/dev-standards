@@ -69,31 +69,37 @@ const ALLOWLIST_CONFIG = JSON.stringify({
   },
 });
 
-test('pass: allowlisted shared dep is exempt', () => {
-  const result = runGateOnTree(TMP_PREFIX, SCRIPT, {
+function allowlistFixture(reactB, lockEntries) {
+  return {
     'standards.config.json': ALLOWLIST_CONFIG,
     'package.json': pkg({ workspaces: ['apps/*'] }),
     'apps/a/package.json': pkg({ dependencies: { react: '^18.0.0' } }),
-    'apps/b/package.json': pkg({ dependencies: { react: '^19.0.0' } }),
-    'package-lock.json': lockWith({
+    'apps/b/package.json': pkg({ dependencies: { react: reactB } }),
+    'package-lock.json': lockWith(lockEntries),
+  };
+}
+
+test('pass: allowlisted shared dep is exempt', () => {
+  const result = runGateOnTree(
+    TMP_PREFIX,
+    SCRIPT,
+    allowlistFixture('^19.0.0', {
       'node_modules/react': { version: '18.3.1' },
       'apps/b/node_modules/react': { version: '19.3.1' },
     }),
-  });
+  );
   expectGateOk(result);
 });
 
 test('falsification: stale allowlist entry fails', () => {
   // react is allowlisted but only resolves once - the entry is stale.
-  const result = runGateOnTree(TMP_PREFIX, SCRIPT, {
-    'standards.config.json': ALLOWLIST_CONFIG,
-    'package.json': pkg({ workspaces: ['apps/*'] }),
-    'apps/a/package.json': pkg({ dependencies: { react: '^18.0.0' } }),
-    'apps/b/package.json': pkg({ dependencies: { react: '^18.0.0' } }),
-    'package-lock.json': lockWith({
+  const result = runGateOnTree(
+    TMP_PREFIX,
+    SCRIPT,
+    allowlistFixture('^18.0.0', {
       'node_modules/react': { version: '18.3.1' },
     }),
-  });
+  );
   expectGateFail(result, /Stale ALLOWLIST entries.*react/);
 });
 

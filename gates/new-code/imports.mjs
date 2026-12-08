@@ -132,19 +132,17 @@ function specWalkTops() {
     : ['apps', 'packages', 'scripts', 'orchestrators'];
 }
 
-// Every spec file on disk under the linted source surfaces - coverage by an
-// existing spec counts even when the spec itself is unchanged in this diff.
-// Layer 2 (diff coverage) is what proves the *changed lines* actually ran.
-export function allSpecFiles(root) {
-  const specs = [];
+// Walk every file under the spec walk tops, skipping exempt dirs, and hand
+// each repo-relative file to `visit`.
+function walkFiles(root, visit) {
   const walk = (dir) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const abs = path.join(dir, entry.name);
       const rel = path.relative(root, abs).split(path.sep).join('/');
       if (entry.isDirectory()) {
         if (!isExemptPath(`${rel}/`)) walk(abs);
-      } else if (TEST_FILE.test(entry.name) && !isExemptPath(rel)) {
-        specs.push(rel);
+      } else {
+        visit(rel, entry.name);
       }
     }
   };
@@ -152,6 +150,16 @@ export function allSpecFiles(root) {
     const abs = path.join(root, top);
     if (existsSync(abs)) walk(abs);
   }
+}
+
+// Every spec file on disk under the linted source surfaces - coverage by an
+// existing spec counts even when the spec itself is unchanged in this diff.
+// Layer 2 (diff coverage) is what proves the *changed lines* actually ran.
+export function allSpecFiles(root) {
+  const specs = [];
+  walkFiles(root, (rel, name) => {
+    if (TEST_FILE.test(name) && !isExemptPath(rel)) specs.push(rel);
+  });
   return specs.toSorted();
 }
 
@@ -172,23 +180,13 @@ function isScriptSource(rel, name) {
 // static import edge exists for the import graph to follow.
 function scriptFilesByBasename(root) {
   const byBase = new Map();
-  const walk = (dir) => {
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      const abs = path.join(dir, entry.name);
-      const rel = path.relative(root, abs).split(path.sep).join('/');
-      if (entry.isDirectory()) {
-        if (!isExemptPath(`${rel}/`)) walk(abs);
-      } else if (isScriptSource(rel, entry.name)) {
-        const list = byBase.get(entry.name) ?? [];
-        list.push(rel);
-        byBase.set(entry.name, list);
-      }
+  walkFiles(root, (rel, name) => {
+    if (isScriptSource(rel, name)) {
+      const list = byBase.get(name) ?? [];
+      list.push(rel);
+      byBase.set(name, list);
     }
-  };
-  for (const top of specWalkTops()) {
-    const abs = path.join(root, top);
-    if (existsSync(abs)) walk(abs);
-  }
+  });
   return byBase;
 }
 
