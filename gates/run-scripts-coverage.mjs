@@ -7,12 +7,16 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, readdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gateConfig } from './gate-config.mjs';
 import { resolveRootArg } from './repo-root.mjs';
 import { invokedAsScript } from './script-cli.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export function runScriptsCoverage(root = ROOT) {
-  const out = path.join(root, 'coverage', 'v8-scripts');
+  const out = path.join(
+    root,
+    gateConfig().diffCoverage?.v8Dir ?? path.join('coverage', 'v8-scripts'),
+  );
   mkdirSync(out, { recursive: true });
   for (const stale of readdirSync(out)) {
     rmSync(path.join(out, stale), { force: true });

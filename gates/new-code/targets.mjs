@@ -1,0 +1,242 @@
+// Target classification + test-mapping helpers for check-new-code-tests.mjs.
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import ts from 'typescript';
+import { gateConfig } from '../gate-config.mjs';
+import { isPureReexportBarrel, isPureTypeModule } from './ts-ast-helpers.mjs';
+
+export { isPureReexportBarrel, isPureTypeModule };
+
+const SRC_EXT = /\.(?:ts|tsx)$/;
+const SCRIPT_EXT = /\.(?:[cm]?js|ts)$/;
+const TEST_FILE = /\.(?:test|spec)\.[cm]?[jt]sx?$/;
+const BARREL_NAME = /^index\.tsx?$/;
+const APP_SRC = /^apps\/[^/]+\/src\//;
+const PACKAGE = /^packages\/[^/]+\//;
+const ROOT_SCRIPTS = /^scripts\//;
+const ROOT_ORCHESTRATORS = /^orchestrators\//;
+
+// Path segments that mark non-source surfaces (data, generated, e2e, docs).
+// Consumers extend via gateConfig.newCodeTests.exemptSegments.
+const DEFAULT_EXEMPT_SEGMENTS = [
+  'node_modules',
+  'dist',
+  'coverage',
+  '.output',
+  '.vercel',
+  '.stryker-tmp',
+  'playwright-report',
+  'test-results',
+  'generated',
+  'e2e',
+  'docs',
+];
+
+function exemptSegments() {
+  const extra = gateConfig().newCodeTests?.exemptSegments;
+  return new Set([
+    ...DEFAULT_EXEMPT_SEGMENTS,
+    ...(Array.isArray(extra) ? extra : []),
+  ]);
+}
+
+// Basenames of dev-tool scripts exempt from the new-code test requirement.
+// Consumers list theirs via gateConfig.newCodeTests.infrastructureScripts.
+function infrastructureScripts() {
+  const configured = gateConfig().newCodeTests?.infrastructureScripts;
+  return new Set(Array.isArray(configured) ? configured : []);
+}
+
+const LOCKFILES = new Set([
+  'package-lock.json',
+  'yarn.lock',
+  'pnpm-lock.yaml',
+  'uv.lock',
+]);
+
+const EXEMPT_EXT = /\.(?:json|md|css|html|snap)$/;
+
+function posixBasename(rel) {
+  return rel.slice(rel.lastIndexOf('/') + 1);
+}
+
+function escapeRegExp(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function isLoggerFile(base) {
+  return base === 'logger.mjs' || base === 'logger.js';
+}
+
+function isInfrastructureScript(rel) {
+  const base = posixBasename(rel);
+  return infrastructureScripts().has(base);
+}
+
+function hasExemptSegment(segments) {
+  const exempt = exemptSegments();
+  return segments.some((seg) => exempt.has(seg));
+}
+
+function hasConfigFile(base) {
+  return base.includes('.config.');
+}
+
+function hasGeneratedApi(rel) {
+  return rel.includes('services/api/generated/');
+}
+
+function isLockfile(base) {
+  return LOCKFILES.has(base);
+}
+
+function exemptByBase(base) {
+  return (
+    EXEMPT_EXT.test(base) ||
+    hasConfigFile(base) ||
+    isLockfile(base) ||
+    isLoggerFile(base)
+  );
+}
+
+function exemptByStructure(rel, segments) {
+  return (
+    hasExemptSegment(segments) ||
+    hasGeneratedApi(rel) ||
+    isInfrastructureScript(rel)
+  );
+}
+
+export function isExemptPath(rel) {
+  const segments = rel.split('/');
+  const base = posixBasename(rel);
+  if (exemptByBase(base)) return true;
+  return exemptByStructure(rel, segments);
+}
+// TypeScript ScriptKind for a file based on its extension.
+export function scriptKindFor(rel) {
+  const ext = rel.slice(rel.lastIndexOf('.'));
+  const kindMap = {
+    '.ts': ts.ScriptKind.TS,
+    '.tsx': ts.ScriptKind.TSX,
+    '.js': ts.ScriptKind.JS,
+    '.jsx': ts.ScriptKind.JSX,
+    '.mjs': ts.ScriptKind.JS,
+    '.cjs': ts.ScriptKind.JS,
+  };
+  return kindMap[ext] ?? ts.ScriptKind.Unknown;
+}
+
+function isNonSourceName(base) {
+  return base.endsWith('.d.ts') || TEST_FILE.test(base);
+}
+
+function isScriptTarget(rel, base) {
+  return (
+    (ROOT_SCRIPTS.test(rel) || ROOT_ORCHESTRATORS.test(rel)) &&
+    SCRIPT_EXT.test(base)
+  );
+}
+
+function isAppSourceTarget(rel, base) {
+  return APP_SRC.test(rel) && SRC_EXT.test(base);
+}
+
+function isPackageSourceFile(rel, base, root) {
+  if (!PACKAGE.test(rel) || !SRC_EXT.test(base)) return false;
+  if (!BARREL_NAME.test(base)) return true;
+  return !isPureReexportBarrel(path.join(root, rel));
+}
+
+// .ts/.tsx files that exist on disk and are not pure type modules.
+function isRuntimeSourceTarget(rel, base, root) {
+  if (!SRC_EXT.test(base)) return false;
+  const abs = path.join(root, rel);
+  return !(existsSync(abs) && isPureTypeModule(abs));
+}
+
+export function isTargetFile(rel, root) {
+  if (isExemptPath(rel)) return false;
+  const base = posixBasename(rel);
+  if (isNonSourceName(base)) return false;
+  if (isScriptTarget(rel, base)) return true;
+  if (!isRuntimeSourceTarget(rel, base, root)) return false;
+  if (isAppSourceTarget(rel, base)) return true;
+  return isPackageSourceFile(rel, base, root);
+}
+
+// The tree a target's tests must live under: apps scope to src/, packages
+// scope to the package root (they have no src/ dir).
+const PATH_SEPARATOR = '/';
+const SCRIPTS_PREFIX = 'scripts/';
+const ORCHESTRATORS_PREFIX = 'orchestrators/';
+
+export function workspaceSourceRoot(target) {
+  if (target.startsWith(SCRIPTS_PREFIX)) return SCRIPTS_PREFIX;
+  if (target.startsWith(ORCHESTRATORS_PREFIX)) return ORCHESTRATORS_PREFIX;
+  const segments = target.split(PATH_SEPARATOR);
+  if (segments[0] === 'apps')
+    return `${segments.slice(0, 3).join(PATH_SEPARATOR)}${PATH_SEPARATOR}`;
+  return `${segments.slice(0, 2).join(PATH_SEPARATOR)}${PATH_SEPARATOR}`;
+}
+
+function stemOf(rel) {
+  return posixBasename(rel).replace(/\.(?:ts|tsx|[cm]?js)$/, '');
+}
+
+// Concrete + pattern expectations shown in FAIL output.
+function scriptSpecDirectory(target) {
+  const directory = path.posix.dirname(target);
+  return directory === '.' ? '' : `${directory}/`;
+}
+
+function isScriptSurface(target) {
+  return target.startsWith('scripts/') || target.startsWith('orchestrators/');
+}
+
+export function expectedTestsFor(target) {
+  if (isScriptSurface(target)) {
+    const name = stemOf(target);
+    const directory = scriptSpecDirectory(target);
+    return [
+      `${directory}${name}.spec.mjs`,
+      `or any ${directory}*.spec.mjs containing "${name}"`,
+    ];
+  }
+  const root = workspaceSourceRoot(target);
+  const stem = escapeRegExp(stemOf(target));
+  return [
+    `a sibling ${stemOf(target)}.test.ts(x)/.spec.ts(x)`,
+    `or any ${root}** file named ${stem}.{test,spec}.{ts,tsx}`,
+  ];
+}
+
+// Changed files that map to `target` as its covering test(s).
+export function coveringTests(target, changedSet) {
+  if (isScriptSurface(target)) {
+    const name = stemOf(target);
+    const directory = scriptSpecDirectory(target);
+    const primary = `${directory}${name}.spec.mjs`;
+    return [...changedSet]
+      .filter(
+        (file) =>
+          file === primary ||
+          (file.startsWith(directory) &&
+            file.split('/').length ===
+              directory.split('/').filter(Boolean).length + 1 &&
+            file.endsWith('.spec.mjs') &&
+            posixBasename(file).includes(name)),
+      )
+      .toSorted();
+  }
+  const root = workspaceSourceRoot(target);
+  const stem = stemOf(target);
+  const testName = new RegExp(
+    `^${escapeRegExp(stem)}\\.(?:test|spec)\\.(?:ts|tsx)$`,
+  );
+  return [...changedSet]
+    .filter(
+      (file) => file.startsWith(root) && testName.test(posixBasename(file)),
+    )
+    .toSorted();
+}
