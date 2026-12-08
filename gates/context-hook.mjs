@@ -149,14 +149,15 @@ function normalizePath(p) {
   return p.replace(/\\/g, '/').replace(/\/+$/, '');
 }
 
+const foldPath = (s) => (process.platform === 'win32' ? s.toLowerCase() : s);
+
 // Only edits inside THIS project arm its scout flag - sibling-repo work must not.
 function insideProject(filePath) {
   if (!filePath) return true; // unknown path - assume local, flag anyway
   const file = normalizePath(filePath);
   if (!isAbsolute(file)) return true; // relative path - assume local
   const root = normalizePath(projectDir);
-  const fold = (s) => (process.platform === 'win32' ? s.toLowerCase() : s);
-  return fold(file).startsWith(`${fold(root)}/`);
+  return foldPath(file).startsWith(`${foldPath(root)}/`);
 }
 
 function handlePostToolUse(payload) {
