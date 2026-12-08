@@ -125,6 +125,13 @@ function reachableFrom(specRel, root, cache) {
   return seen;
 }
 
+function specWalkTops() {
+  const configured = gateConfig().newCodeTests?.specWalkDirs;
+  return Array.isArray(configured)
+    ? configured
+    : ['apps', 'packages', 'scripts', 'orchestrators'];
+}
+
 // Every spec file on disk under the linted source surfaces - coverage by an
 // existing spec counts even when the spec itself is unchanged in this diff.
 // Layer 2 (diff coverage) is what proves the *changed lines* actually ran.
@@ -141,27 +148,79 @@ export function allSpecFiles(root) {
       }
     }
   };
-  const configured = gateConfig().newCodeTests?.specWalkDirs;
-  const tops = Array.isArray(configured)
-    ? configured
-    : ['apps', 'packages', 'scripts', 'orchestrators'];
-  for (const top of tops) {
+  for (const top of specWalkTops()) {
     const abs = path.join(root, top);
     if (existsSync(abs)) walk(abs);
   }
   return specs.toSorted();
 }
 
+const SCRIPT_SURFACE = /^(?:scripts|orchestrators)\//;
+const SCRIPT_FILE = /\.(?:[cm]?js|ts)$/;
+
+// basename -> repo-relative script files, for reference coverage: hook and
+// gate specs exercise their target through a spawned subprocess, so no
+// static import edge exists for the import graph to follow.
+function scriptFilesByBasename(root) {
+  const byBase = new Map();
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const abs = path.join(dir, entry.name);
+      const rel = path.relative(root, abs).split(path.sep).join('/');
+      if (entry.isDirectory()) {
+        if (!isExemptPath(`${rel}/`)) walk(abs);
+      } else if (
+        SCRIPT_SURFACE.test(rel) &&
+        SCRIPT_FILE.test(entry.name) &&
+        !TEST_FILE.test(entry.name) &&
+        !isExemptPath(rel)
+      ) {
+        const base = entry.name;
+        const list = byBase.get(base) ?? [];
+        list.push(rel);
+        byBase.set(base, list);
+      }
+    }
+  };
+  for (const top of specWalkTops()) {
+    const abs = path.join(root, top);
+    if (existsSync(abs)) walk(abs);
+  }
+  return byBase;
+}
+
+function quoted(text, value) {
+  return (
+    text.includes(`'${value}'`) ||
+    text.includes(`"${value}"`) ||
+    text.includes(`\`${value}\``)
+  );
+}
+
 // Set of repo-relative files reachable from spec files that contain a real
-// assertion. `hasAssertion(rel)` decides whether a spec counts.
+// assertion. `hasAssertion(rel)` decides whether a spec counts. Script
+// files additionally count as covered when an asserting spec names their
+// basename as a string literal - the subprocess-test convention used by
+// hook and CLI gate specs.
 export function importCoveredFiles(root, specRels, hasAssertion) {
   const covered = new Set();
   const cache = new Map();
+  const asserting = [];
   for (const rel of specRels) {
     if (!hasAssertion(rel)) continue;
     if (!isFile(root, rel)) continue;
+    asserting.push(rel);
     for (const reached of reachableFrom(rel, root, cache)) {
       covered.add(reached);
+    }
+  }
+  const byBase = scriptFilesByBasename(root);
+  for (const rel of asserting) {
+    const text = readFileSync(path.join(root, rel), 'utf8');
+    for (const [base, targets] of byBase) {
+      if (quoted(text, base)) {
+        for (const target of targets) covered.add(target);
+      }
     }
   }
   return covered;

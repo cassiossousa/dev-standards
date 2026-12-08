@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import path from 'node:path';
 import { test } from 'node:test';
 import { makeTmpRoot } from '../spec-helpers.mjs';
+import { fileHasRealAssertion } from './assertions.mjs';
 import {
   allSpecFiles,
   importCoveredFiles,
@@ -74,4 +76,31 @@ test('unresolvable relative specifiers are skipped, not fatal', () => {
   const covered = importCoveredFiles(root, allSpecFiles(root), () => true);
   assert.ok(covered.has('apps/demo/src/lib/real.spec.ts'));
   assert.ok(!covered.has('apps/demo/src/lib/real.ts'));
+});
+
+test('asserting spec naming a script basename covers it without an import', () => {
+  const root = makeTmpRoot('cnci-spawn-', {
+    'scripts/hook.mjs': 'process.exit(0);\n',
+    'scripts/hook.spec.mjs':
+      "import { test } from 'node:test';\nconst SCRIPT = 'hook.mjs';\ntest('t', () => { if (SCRIPT === '') throw new Error('x'); });\n",
+  });
+  const covered = importCoveredFiles(root, allSpecFiles(root), () => true);
+  assert.ok(covered.has('scripts/hook.mjs'));
+});
+
+test('falsification: unquoted mentions and stub specs cover nothing', () => {
+  const root = makeTmpRoot('cnci-mention-', {
+    'scripts/hook.mjs': 'process.exit(0);\n',
+    'scripts/mention.spec.mjs':
+      '// prose mentions hook.mjs without quotes\n' +
+      "import assert from 'node:assert/strict';\n" +
+      "import { test } from 'node:test';\n" +
+      "test('t', () => { assert.equal(1, 1); });\n",
+    'scripts/stub.spec.mjs':
+      "const SCRIPT = 'hook.mjs';\nimport { test } from 'node:test';\ntest('t', () => {});\n",
+  });
+  const covered = importCoveredFiles(root, allSpecFiles(root), (rel) =>
+    fileHasRealAssertion(path.join(root, rel)),
+  );
+  assert.ok(!covered.has('scripts/hook.mjs'));
 });
