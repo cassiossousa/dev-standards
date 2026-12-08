@@ -10,6 +10,10 @@ assumes a TypeScript repo on Node >= 22.
 git submodule add git@github.com:cassiossousa/dev-standards.git .standards
 ```
 
+For a **public** consumer repo use the https URL instead
+(`https://github.com/cassiossousa/dev-standards.git`) — external
+contributors cannot be assumed to have SSH keys.
+
 The submodule is the pinned canonical source — consumers never edit files
 under `.standards/`; the drift gate (`check`) fails on divergence.
 
@@ -47,6 +51,19 @@ Commit the vendored files plus `.standards-sync.json` (the drift
 lockfile). From then on the sync engine always runs **from the submodule**,
 so it matches the pinned revision.
 
+Two repo-local hygiene items the pilot consumer needed:
+
+- `.gitattributes` with `* text=auto eol=lf` — without it, Windows
+  checkouts hand husky hooks CRLF line endings and they fail in bash.
+- Vendored files are canonical bytes: the canonical
+  `lint-staged.config.mjs` already excludes every path in
+  `.standards-sync.json` (plus `agentsMd.file`) from oxlint/biome/
+  prettier/secretlint, and honors `lintStaged.ignore` for
+  consumer-specific paths. Your **repo linters** need the same exclusion
+  (`.prettierignore`, `biome.json` `files.includes`, `.oxlintrc.json`
+  `ignorePatterns`, or your eslint `ignores`) — prettier/biome defaults
+  will otherwise reformat vendored files and the drift gate fails.
+
 ## 4. Add the npm scripts
 
 ```json
@@ -71,13 +88,15 @@ permissions:
 
 jobs:
   verify:
-    uses: cassiossousa/dev-standards/.github/workflows/node-verify.yml@v1
+    # zizmor's unpinned-uses audit requires a commit SHA, not a tag.
+    # Bump the SHA and the trailing version comment together on releases.
+    uses: cassiossousa/dev-standards/.github/workflows/node-verify.yml@<sha> # vX.Y.Z
     with:
       verify-command: npm run verify
   secrets:
-    uses: cassiossousa/dev-standards/.github/workflows/secrets-scan.yml@v1
+    uses: cassiossousa/dev-standards/.github/workflows/secrets-scan.yml@<sha> # vX.Y.Z
   workflows:
-    uses: cassiossousa/dev-standards/.github/workflows/workflow-security.yml@v1
+    uses: cassiossousa/dev-standards/.github/workflows/workflow-security.yml@<sha> # vX.Y.Z
 ```
 
 The top-level `permissions` block is a ceiling for every called workflow —
@@ -86,8 +105,8 @@ executes.
 
 `node-verify` checks out submodules (`submodules: true`), runs `npm ci`,
 then your `verify-command`. `workflow-security` runs zizmor over **your**
-workflow files. Reference `@v1` (moving major tag) or pin a commit SHA for
-reproducibility.
+workflow files — which is why the reusable refs must be SHA-pinned: its
+blanket `unpinned-uses` policy rejects tag refs like `@v1`.
 
 ## 6. Contributor bootstrap (put this in CONTRIBUTING.md)
 
@@ -117,9 +136,17 @@ hashes, so `check` catches both content drift and pin drift. Dependabot
 does not bump git submodules — the bump is a deliberate manual step (or
 script it in your own automation).
 
+If your repo's npm scripts are plain commands (no `run-script-plan`
+fan-out), set `gateConfig.verify.nestedParallel: []` — otherwise
+`verify-all --parallel --keep-going` forwards those flags into scripts
+like `tsup`/`eslint` that reject them. Only list scripts that actually
+implement the nested plan runner.
+
 ## Release/tagging notes
 
-- Workflows reference `@v1`, a moving major tag maintained on this repo.
+- Workflows are consumed by commit SHA (zizmor requirement); the `v1`
+  major tag marks the current compatible line, and each release's SHA is
+  what consumers pin.
 - Semver tags (`v1.0.0`, ...) mark consumer-visible changes to gates,
   profiles, or the sync engine.
 - `sync/profiles.json` changes are consumer-visible: adding/removing

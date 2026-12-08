@@ -17,12 +17,14 @@ concurrency:
 
 jobs:
   verify:
-    uses: cassiossousa/dev-standards/.github/workflows/node-verify.yml@v1
+    # zizmor's unpinned-uses audit requires a commit SHA, not a tag.
+    # Bump the SHA and the trailing version comment together on releases.
+    uses: cassiossousa/dev-standards/.github/workflows/node-verify.yml@fb97c62c45018e4b39bff56a36efa77b09f17bf4 # v1.1.0
     with:
       verify-command: npm run verify
 
   secrets:
-    uses: cassiossousa/dev-standards/.github/workflows/secrets-scan.yml@v1
+    uses: cassiossousa/dev-standards/.github/workflows/secrets-scan.yml@fb97c62c45018e4b39bff56a36efa77b09f17bf4 # v1.1.0
 
   workflows:
-    uses: cassiossousa/dev-standards/.github/workflows/workflow-security.yml@v1
+    uses: cassiossousa/dev-standards/.github/workflows/workflow-security.yml@fb97c62c45018e4b39bff56a36efa77b09f17bf4 # v1.1.0

@@ -22,7 +22,7 @@ into place and fails loudly on drift.
 Full walkthrough: [`docs/adopting.md`](docs/adopting.md). Starter files:
 [`templates/consumer/`](templates/consumer/).
 
-1. Add the submodule: `git submodule add git@github.com:cassiossousa/dev-standards.git .standards`
+1. Add the submodule: `git submodule add https://github.com/cassiossousa/dev-standards.git .standards`
 2. Write `standards.config.json` at the repo root (schema: [`sync/README.md`](sync/README.md)) — pick a `profile` (`minimal`, `standard`, `full`) or list `files[]` explicitly.
 3. Insert any `agentsMd` marker blocks into `AGENTS.md` (see `sync/README.md`).
 4. Run `node .standards/sync/sync-standards.mjs apply` (or add
