@@ -55,26 +55,20 @@ test('main returns 0 and clears the failed log on success', () => {
   assert.deepEqual(extractFailedJobs(logPath), []);
 });
 
-test('main returns 1 and records lint-staged when nothing failed before', () => {
-  const logPath = tempLog();
-  const code = main({
-    spawn: FAIL_SPAWN,
-    logPath,
-    stagedScript: MISSING_SCRIPT,
-  });
-  assert.equal(code, 1);
-  assert.equal(readFileSync(logPath, 'utf8'), 'FAIL lint-staged');
-});
-
-test('main preserves previously failed job names on failure', () => {
-  const logPath = tempLog(OXLINT_FAILURE);
-  const code = main({
-    spawn: FAIL_SPAWN,
-    logPath,
-    stagedScript: MISSING_SCRIPT,
-  });
-  assert.equal(code, 1);
-  assert.equal(readFileSync(logPath, 'utf8'), 'FAIL oxlint');
+test('main records the failing job on lint-staged failure', () => {
+  for (const [label, prior, expected] of [
+    ['fresh log', '', 'FAIL lint-staged'],
+    ['prior oxlint failure', OXLINT_FAILURE, 'FAIL oxlint'],
+  ]) {
+    const logPath = tempLog(prior);
+    const code = main({
+      spawn: FAIL_SPAWN,
+      logPath,
+      stagedScript: MISSING_SCRIPT,
+    });
+    assert.equal(code, 1, label);
+    assert.equal(readFileSync(logPath, 'utf8'), expected, label);
+  }
 });
 
 const OK_STAGED = () => {};
