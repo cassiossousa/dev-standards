@@ -50,12 +50,12 @@ function removeOption(rest, option, count = 1) {
   return index === -1 ? [] : rest.splice(index, count);
 }
 
-function argumentError(rest, suite) {
+function argumentError(rest, suite, suites) {
   if (rest.length > 0) {
     return `unknown argument(s): ${rest.join(', ')}`;
   }
-  if (!(suite in VERIFY_SUITES)) {
-    return `unknown suite "${suite}" (expected: ${Object.keys(VERIFY_SUITES).join(', ')})`;
+  if (!(suite in suites)) {
+    return `unknown suite "${suite}" (expected: ${Object.keys(suites).join(', ')})`;
   }
   return null;
 }
@@ -133,18 +133,18 @@ function parseBasicFlags(argv) {
   return { keepGoing, parallel, rest, suite };
 }
 
-function buildParseResult({ keepGoing, parallel, rest, suite }) {
-  const error = argumentError(rest, suite);
+function buildParseResult({ keepGoing, parallel, rest, suite }, suites) {
+  const error = argumentError(rest, suite, suites);
   if (error !== null) return { error };
   const result = { keepGoing, suite };
   if (parallel) result.parallel = true;
   return result;
 }
 
-export function parseArgs(argv) {
+export function parseArgs(argv, suites = VERIFY_SUITES) {
   const { keepGoing, parallel, rest, suite } = parseBasicFlags(argv);
   // Auto-prioritization is handled by the orchestrator
-  return buildParseResult({ keepGoing, parallel, rest, suite });
+  return buildParseResult({ keepGoing, parallel, rest, suite }, suites);
 }
 
 async function main() {

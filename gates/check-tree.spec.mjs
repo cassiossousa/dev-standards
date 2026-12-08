@@ -3,16 +3,14 @@
 // CLI tests build throwaway git repos (same pattern as the gate specs in
 // apps/job-tracker/src/test/) with their own scripts/tree-rules/.
 import assert from 'node:assert/strict';
-import { existsSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import {
   checkWorkspace,
   matchGlob,
   partitionFiles,
-  runTreeCheck,
 } from './check-tree.mjs';
-import { ROOT } from './repo-root.mjs';
 import { runRepoScript, withGitRepo } from './spec-helpers.mjs';
 
 const SRC_TS_GLOB = 'src/**/*.ts';
@@ -183,18 +181,3 @@ test('pass: untracked files are invisible to the gate', () => {
   });
 });
 
-// Loads every scripts/tree-rules/*.mjs module and runs the engine against
-// the real repo - proves the shipped rules parse and the tree stays clean.
-// Only consumers own scripts/tree-rules/ - dev-standards has none.
-const realTreeTest = existsSync(path.join(ROOT, 'scripts', 'tree-rules'))
-  ? test
-  : test.skip;
-realTreeTest(
-  'real tree: all rule modules load and the repo passes',
-  async () => {
-    const { rules, violations, fileCount } = await runTreeCheck(ROOT);
-    assert.ok(rules.length >= 6);
-    assert.deepEqual(violations, []);
-    assert.ok(fileCount > 0);
-  },
-);

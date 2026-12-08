@@ -1,14 +1,10 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
-import path from 'node:path';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
 import { LONG_RUNNING_JOB_TIMEOUT_MS } from '../orchestrators/script-orchestrator.mjs';
 import { formatReport } from './verify-all.mjs';
 import {
   npmInvocation,
   npmScriptArgs,
-  runStep,
   runSteps,
   timeoutForStep,
 } from './verify-step-runner.mjs';
@@ -67,26 +63,6 @@ test('test-scripts receives parallel and keep-going options', () => {
     ['run', CHECK_SCRIPTS, '--', '--keep-going', '--parallel'],
   );
 });
-
-const SPEC_ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
-const pkgPath = path.join(SPEC_ROOT, 'package.json');
-const pkgScripts = existsSync(pkgPath)
-  ? (JSON.parse(readFileSync(pkgPath, 'utf8')).scripts ?? {})
-  : {};
-const HAS_ORCHESTRATION_SCRIPT = 'check-script-orchestration' in pkgScripts;
-
-// Exercises a consumer npm script - dev-standards has none of its own.
-const orchestrationTest = HAS_ORCHESTRATION_SCRIPT ? test : test.skip;
-orchestrationTest(
-  'runStep executes a real quick script and captures its result',
-  async () => {
-    const step = { name: 'check-script-orchestration', args: [] };
-    const result = await runStep(step);
-    assert.equal(result.step, step);
-    assert.equal(result.code, 0);
-    assert.match(result.tail, /script orchestration: passed/);
-  },
-);
 
 function fakeRun(codes) {
   const calls = [];
