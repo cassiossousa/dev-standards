@@ -31,6 +31,8 @@
   via public profiles, not a committed email.
 - **NO Unapproved Dependencies:** Do not install new packages without
   explicit approval.
+- **NO Unapproved Version Bumps:** Version bumps default to patch; only
+  bump minor or major when the user explicitly approves.
 - **NO Ghost Files or Dead Code:** Do not leave unused exports, dead
   helpers, or commented-out code blocks behind.
 - **NO Force-Push to `main`:** never run `git push --force`,

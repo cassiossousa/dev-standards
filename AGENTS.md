@@ -18,6 +18,8 @@ consumer contract and `sync/README.md` for the manifest schema.
 - **Zero new dependencies without approval.** The sync engine and portable
   gates are dependency-free ESM on purpose — consumers vendor them into
   repos with different toolchains.
+- **Patch-only version bumps by default.** Version bumps default to patch;
+  only bump minor or major when the user explicitly approves.
 - **Content stays stack-agnostic.** `gates/`, `hooks/`, `agents/`,
   `agents-md/` hold TypeScript-repo-agnostic material only. Repo-specific
   rules (portfolio, job-tracker, API contract) do NOT belong here.
