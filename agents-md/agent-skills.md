@@ -13,10 +13,10 @@ ANY task, inventory `.agents/skills/` and load every skill whose
 description matches the work - at minimum during planning stages, and again
 before implementing.
 
-Skills vendored from dev-standards include the GitHub-facing writing skills
-(`pr-description-writing`, `pr-thread-replies`, `pr-review-lens`,
-`code-comment-style`) and the delegation skills (`epic-chunk`,
-`review-council`, `hill-climb`). Repo-specific skills stay local. The
+Skills vendored from dev-standards typically include the GitHub-facing
+writing skills (`pr-description-writing`, `pr-thread-replies`,
+`pr-review-lens`, `code-comment-style`) and delegation skills
+(`epic-chunk`, `review-council`). Repo-specific skills stay local. The
 writing skills govern GitHub-facing prose only; they never override repo
 gates, and nothing they produce is published without explicit user
 approval.
