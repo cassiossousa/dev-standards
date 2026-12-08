@@ -137,6 +137,16 @@ describe('apply + check', () => {
     assert.deepEqual(check(root), []);
   });
 
+  it('treats CRLF and LF vendored content as identical', () => {
+    writeStd('gates/check-foo.mjs', 'export const x = 1;\r\nexport const y = 2;\r\n');
+    writeConfig(baseConfig());
+    apply(root);
+    assert.equal(readConsumer('scripts/check-foo.mjs'), 'export const x = 1;\nexport const y = 2;\n');
+    // A formatter or autocrlf checkout flipping EOL must not register as drift.
+    writeConsumer('scripts/check-foo.mjs', 'export const x = 1;\r\nexport const y = 2;\r\n');
+    assert.deepEqual(check(root), []);
+  });
+
   it('detects drifted, missing, and orphaned vendored files', () => {
     writeStd('gates/check-foo.mjs', 'export const x = 1;\n');
     writeStd('gates/check-bar.mjs', 'export const z = 3;\n');

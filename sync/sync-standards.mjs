@@ -31,6 +31,19 @@ function sha256(buffer) {
   return createHash('sha256').update(buffer).digest('hex');
 }
 
+// Managed content is text; consumers may check out CRLF (autocrlf) while
+// the submodule holds LF (or vice versa). Compare and store LF-normalized
+// bytes so line-ending differences never register as drift.
+export function normalizeEol(buffer) {
+  if (!buffer.includes(0x0d)) return buffer;
+  const out = [];
+  for (let i = 0; i < buffer.length; i += 1) {
+    if (buffer[i] === 0x0d && buffer[i + 1] === 0x0a) continue;
+    out.push(buffer[i]);
+  }
+  return Buffer.from(out);
+}
+
 // Rejects absolute paths, drive letters, and `..` escapes. Returns the
 // normalized relative path with forward slashes for stable reporting.
 export function safeRelPath(value, what) {
@@ -157,7 +170,7 @@ function readFragment(submoduleDir, name) {
   if (!existsSync(fragmentPath)) {
     fail(`agents-md fragment "${name}" not found at ${fragmentPath}`);
   }
-  return readFileSync(fragmentPath, 'utf8').trim();
+  return normalizeEol(readFileSync(fragmentPath)).toString('utf8').trim();
 }
 
 function markerBlock(name, content) {
@@ -241,7 +254,7 @@ export function expectedTree(root, config) {
   const outputs = collectMappings(config, root);
   const expected = new Map();
   for (const [dstRel, { srcAbs }] of outputs) {
-    expected.set(dstRel, readFileSync(srcAbs));
+    expected.set(dstRel, normalizeEol(readFileSync(srcAbs)));
   }
   const agentsRel = config.agentsMd.file;
   if (config.agentsMd.fragments.length > 0) {
@@ -252,7 +265,7 @@ export function expectedTree(root, config) {
     if (!existsSync(agentsPath)) {
       fail(`${agentsRel} not found - agentsMd fragments need a target file`);
     }
-    const current = readFileSync(agentsPath, 'utf8');
+    const current = normalizeEol(readFileSync(agentsPath)).toString('utf8');
     expected.set(agentsRel, Buffer.from(renderAgentsMd(current, config, submoduleDir), 'utf8'));
   }
   return expected;
@@ -280,7 +293,7 @@ export function apply(root, { prune = false } = {}) {
       if (managedFiles.has(staleRel)) continue;
       const staleAbs = path.join(root, ...staleRel.split('/'));
       if (!existsSync(staleAbs)) continue;
-      const currentHash = sha256(readFileSync(staleAbs));
+      const currentHash = sha256(normalizeEol(readFileSync(staleAbs)));
       if (prune && currentHash === staleHash) {
         rmSync(staleAbs, { force: true });
         pruned.push(staleRel);
@@ -330,7 +343,7 @@ export function check(root) {
       problems.push(`missing vendored file: ${dstRel}`);
       continue;
     }
-    const actual = readFileSync(dstAbs);
+    const actual = normalizeEol(readFileSync(dstAbs));
     if (!actual.equals(bytes)) {
       problems.push(`drifted vendored file: ${dstRel}`);
     }
