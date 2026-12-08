@@ -209,8 +209,7 @@ function handleStop(payload) {
   }
   emit({
     decision: 'block',
-    reason:
-      `Code changed this session but .agents/context/ has not been scouted. Invoke the /${scoutSkill()} skill (runs the scout subagent) to refresh project context before stopping. If the changes are trivial, the scout may clear the flag without content edits.`,
+    reason: `Code changed this session but .agents/context/ has not been scouted. Invoke the /${scoutSkill()} skill (runs the scout subagent) to refresh project context before stopping. If the changes are trivial, the scout may clear the flag without content edits.`,
   });
 }
 
