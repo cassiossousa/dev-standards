@@ -74,7 +74,6 @@
         { "from": "gates/context-hook.spec.mjs", "to": "scripts/context-hook.spec.mjs" },
         { "from": "gates/context-hook-stop.spec.mjs", "to": "scripts/context-hook-stop.spec.mjs" },
         { "from": "gates/context-hook-fixture.mjs", "to": "scripts/context-hook-fixture.mjs" },
-        { "from": "hooks/devin/hooks.v1.json", "to": ".devin/hooks.v1.json" },
         { "from": "hooks/devin/config.json", "to": ".devin/config.json" }
       ]
     },
