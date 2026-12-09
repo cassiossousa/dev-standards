@@ -34,7 +34,11 @@
 - **NO Unapproved Version Bumps:** Version bumps default to patch; only
   bump minor or major when the user explicitly approves.
 - **NO Ghost Files or Dead Code:** Do not leave unused exports, dead
-  helpers, or commented-out code blocks behind.
+  helpers, or commented-out code blocks behind. Delete dead code
+  deterministically - prove non-reachability with the repo's dead-code
+  gate (e.g. `knip`, `knip --production`), coverage, and search before
+  removing; run the `prune-dead-code` skill for dedicated cleanup
+  passes.
 - **NO Force-Push to `main`:** never run `git push --force`,
   `--force-with-lease`, or any history-rewriting push against `main`.
   Fix mistakes with a new commit (or follow the repo's branching/PR
