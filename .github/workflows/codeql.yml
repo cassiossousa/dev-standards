@@ -1,0 +1,53 @@
+name: codeql
+
+# Reusable CodeQL scan for consumer repos. Callers reference it as
+# `uses: cassiossousa/dev-standards/.github/workflows/codeql.yml@v1`.
+#
+# Ships the `security-and-quality` query suite by default - the code-quality
+# queries (js/unused-local-variable, js/useless-assignment,
+# js/unneeded-defensive-code, unused index/loop variables) are the
+# dead-code signal that complements knip/ESLint. Findings land as
+# code-scanning alerts; triage them, do not auto-fix blindly.
+#
+# JS/TS needs no build (build-mode: none). Requires the repo to be public
+# or covered by GitHub Advanced Security.
+
+on:
+  workflow_call:
+    inputs:
+      language:
+        description: CodeQL language identifier
+        required: false
+        default: javascript-typescript
+        type: string
+      config-file:
+        description: Path to the repo's CodeQL config (query suite selection)
+        required: false
+        default: .github/codeql/codeql-config.yml
+        type: string
+      category:
+        description: Code scanning category suffix for alert grouping
+        required: false
+        default: /language:javascript-typescript
+        type: string
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      security-events: write
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          languages: ${{ inputs.language }}
+          build-mode: none
+          config-file: ${{ inputs.config-file }}
+      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          category: ${{ inputs.category }}
