@@ -231,7 +231,7 @@ describe('profiles', () => {
     writeConfig({ version: 1, profile: 'full' });
     const full = new Set(loadConfig(root).files.map((f) => f.to));
     assert.ok(full.has('scripts/check-ascii.mjs'), 'full inherits standard');
-    assert.ok(full.has('.devin/hooks.v1.json'), 'full inherits standard agent hooks');
+    assert.ok(full.has('.devin/config.json'), 'full inherits standard agent hooks');
     assert.ok(full.has('.agents/skills'), 'full adds agent skills');
     assert.ok(full.has('.agents/agents'), 'full adds agent profiles');
   });
