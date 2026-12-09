@@ -85,15 +85,13 @@ for (const site of allSites) {
 
 const violations = [...clusters.values()].filter((c) => c.sites.length > 1);
 const warns = [];
-if (violations.length > 0) {
-  for (const cluster of violations) {
-    const display = [...new Set(cluster.values)].toSorted().join(', ');
-    log.info(
-      `\nVocabulary declared ${cluster.sites.length}x (${cluster.ws}): ${display}`,
-    );
-    for (const site of cluster.sites) {
-      log.info(`  ${site.relPath}:${site.line}  [${site.form}] ${site.name}`);
-    }
+for (const cluster of violations) {
+  const display = [...new Set(cluster.values)].toSorted().join(', ');
+  log.info(
+    `\nVocabulary declared ${cluster.sites.length}x (${cluster.ws}): ${display}`,
+  );
+  for (const site of cluster.sites) {
+    log.info(`  ${site.relPath}:${site.line}  [${site.form}] ${site.name}`);
   }
 }
 
