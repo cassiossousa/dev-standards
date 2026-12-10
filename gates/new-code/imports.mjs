@@ -194,7 +194,12 @@ function quoted(text, value) {
   return (
     text.includes(`'${value}'`) ||
     text.includes(`"${value}"`) ||
-    text.includes(`\`${value}\``)
+    text.includes(`\`${value}\``) ||
+    // Path-qualified literals ('scripts/x.mjs', './x.mjs') name the same
+    // basename - specs conventionally store the repo-relative path.
+    text.includes(`/${value}'`) ||
+    text.includes(`/${value}"`) ||
+    text.includes(`/${value}\``)
   );
 }
 

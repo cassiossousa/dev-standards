@@ -7,7 +7,7 @@
 //   newCodeTests.infrastructureScripts - basename resolves to script files
 //     that a package.json script or verify.suites step owns.
 //   scriptOrchestration.singleProcessGates - path exists under
-//     scripts//orchestrators/, is referenced by a package script or verify
+//     a scripts//orchestrators/ dir (root or workspace), is referenced by a package script or verify
 //     step, and does not orchestrate other gates.
 //   dependencyVersions.allowlist       - shape only; semantic necessity is
 //     proven by check-dependency-versions.mjs (the owning gate for that
@@ -51,7 +51,10 @@ const WALK_TOPS = [
   'tools',
 ];
 const LINTABLE_EXT = /\.(?:[cm]?[jt]sx?|css)$/;
-const SCRIPT_SURFACE = /^(?:scripts|orchestrators)\//;
+// Root scripts//orchestrators/ plus workspace script dirs
+// (apps/*/scripts/, packages/*/scripts/) - the same surface
+// check-script-orchestration scans for direct-process violations.
+const SCRIPT_SURFACE = /(^|\/)(?:scripts|orchestrators)\//;
 
 // ---------------------------------------------------------------- files
 
@@ -173,7 +176,7 @@ function proofSingleProcessGate(relPath) {
   const abs = path.join(ROOT, p);
   if (!existsSync(abs)) return 'file does not exist (stale)';
   if (!SCRIPT_SURFACE.test(p) || !p.endsWith('.mjs')) {
-    return 'must be a .mjs file under scripts/ or orchestrators/';
+    return 'must be a .mjs file under a scripts/ or orchestrators/ dir';
   }
   if (
     !owningCommands(ROOT).some(
