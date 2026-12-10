@@ -10,6 +10,7 @@ import {
   isPureReexportBarrel,
   isPureTypeModule,
   isTargetFile,
+  isTargetFileCore,
   workspaceSourceRoot,
 } from './targets.mjs';
 
@@ -108,6 +109,33 @@ test('target classification: src, scripts, and exemptions', () => {
   assert.equal(isTargetFile('packages/demo/index.ts', root), false);
   assert.equal(isPureReexportBarrel(`${root}/packages/demo/index.ts`), true);
   assert.equal(isPureReexportBarrel(`${root}/packages/demo/logic.ts`), false);
+});
+
+test('standards-sync managed files are not targets', () => {
+  const root = makeTmpRoot('nt-vendored-', {
+    '.standards-sync.json': JSON.stringify({
+      version: 1,
+      files: {
+        'scripts/check-x.mjs': 'a'.repeat(64),
+        'apps/x/src/vendored.ts': 'b'.repeat(64),
+      },
+    }),
+    'scripts/check-x.mjs': EXPORT_X,
+    'apps/x/src/vendored.ts': EXPORT_X,
+  });
+  assert.equal(isTargetFile('scripts/check-x.mjs', root), false);
+  assert.equal(isTargetFile('apps/x/src/vendored.ts', root), false);
+  assert.equal(isTargetFileCore('scripts/check-x.mjs', root), false);
+  // Consumer-owned files beside them still classify normally.
+  assert.equal(isTargetFile('scripts/check-y.mjs', root), true);
+  assert.equal(isTargetFile('apps/x/src/own.ts', root), true);
+});
+
+test('missing or malformed lockfile exempts nothing', () => {
+  const root = makeTmpRoot('nt-nolock-', {
+    '.standards-sync.json': '{not json',
+  });
+  assert.equal(isTargetFile('scripts/check-x.mjs', root), true);
 });
 
 test('fileHasRealAssertion rejects stub specs and accepts real ones', () => {

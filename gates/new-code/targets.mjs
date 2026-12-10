@@ -1,5 +1,5 @@
 // Target classification + test-mapping helpers for check-new-code-tests.mjs.
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
 import { gateConfig } from '../gate-config.mjs';
@@ -155,8 +155,32 @@ function isRuntimeSourceTarget(rel, base, root) {
   return !(existsSync(abs) && isPureTypeModule(abs));
 }
 
+// Files listed in the consumer's .standards-sync.json lockfile are vendored
+// upstream bytes: consumers cannot edit them, so demanding a consumer-authored
+// covering spec is unprovable (upstream ships its own specs, which the
+// assertion checker cannot always recognize through spec-helpers).
+const vendoredCache = new Map();
+function vendoredFiles(root) {
+  if (!vendoredCache.has(root)) {
+    let files = new Set();
+    try {
+      const lock = JSON.parse(
+        readFileSync(path.join(root, '.standards-sync.json'), 'utf8'),
+      );
+      if (lock?.files && typeof lock.files === 'object') {
+        files = new Set(Object.keys(lock.files));
+      }
+    } catch {
+      files = new Set();
+    }
+    vendoredCache.set(root, files);
+  }
+  return vendoredCache.get(root);
+}
+
 function isTargetFileWith(rel, root, exemptCheck) {
   if (exemptCheck(rel)) return false;
+  if (vendoredFiles(root).has(rel)) return false;
   const base = posixBasename(rel);
   if (isNonSourceName(base)) return false;
   if (isScriptTarget(rel, base)) return true;
@@ -169,8 +193,9 @@ export function isTargetFile(rel, root) {
   return isTargetFileWith(rel, root, isExemptPath);
 }
 
-// isTargetFile ignoring consumer-declared exemptions - the proof primitive
-// for check-gate-exemptions' exemptSegments check.
+// isTargetFile ignoring consumer-declared exemptions (vendored lockfile
+// files stay excluded - they are never consumer targets) - the proof
+// primitive for check-gate-exemptions' exemptSegments check.
 export function isTargetFileCore(rel, root) {
   return isTargetFileWith(rel, root, isExemptPathCore);
 }
