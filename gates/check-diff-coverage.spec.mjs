@@ -70,35 +70,23 @@ test('evaluate passes on equal or improved coverage', () => {
 });
 
 test('evaluate epsilon boundary: sub-epsilon drops pass', () => {
-  // baseline 100% (10/10), actual 95% (19/20) -> 5pt drop fails; use
-  // 99/100 vs 100/100 -> 1pt still fails at 0.5; craft 199/200 vs 200/200.
   const root = makeTmpRoot('dcov-eps-', {});
-  const near = evaluate(
-    evalCtx({
-      root,
-      istanbul: new Map([[A_TS, summary([995, 1000], [995, 1000])]]),
-      baseline: {
-        [A_TS]: {
-          lines: { covered: 1000, total: 1000 },
-          branches: { covered: 1000, total: 1000 },
-        },
-      },
-    }),
-  );
-  assert.equal(near.violations.length, 0); // 0.5pt drop == epsilon, not >
-  const over = evaluate(
-    evalCtx({
-      root,
-      istanbul: new Map([[A_TS, summary([994, 1000], [994, 1000])]]),
-      baseline: {
-        [A_TS]: {
-          lines: { covered: 1000, total: 1000 },
-          branches: { covered: 1000, total: 1000 },
-        },
-      },
-    }),
-  );
-  assert.equal(over.violations.length, 1); // 0.6pt > 0.5
+  const baseline = {
+    [A_TS]: {
+      lines: { covered: 1000, total: 1000 },
+      branches: { covered: 1000, total: 1000 },
+    },
+  };
+  const violationsFor = (covered) =>
+    evaluate(
+      evalCtx({
+        root,
+        istanbul: new Map([[A_TS, summary([covered, 1000], [covered, 1000])]]),
+        baseline,
+      }),
+    ).violations.length;
+  assert.equal(violationsFor(995), 0); // 0.5pt drop == epsilon, not >
+  assert.equal(violationsFor(994), 1); // 0.6pt > 0.5
 });
 
 test('evaluate fails on branch coverage drop even when lines hold', () => {

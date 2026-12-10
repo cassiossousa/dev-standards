@@ -26,39 +26,36 @@ const HALF = {
   branches: { covered: 1, total: 2 },
 };
 
+function cli(root, args) {
+  return runRepoScript('scripts/check-diff-coverage.mjs', [
+    '--root',
+    root,
+    ...args,
+  ]);
+}
+
+const repoAt = (lineHits, branchPaths, baselineEntry) =>
+  makeBaselineRepo({ lineHits, branchPaths, baselineEntry });
+// a.ts regresses 100% -> 50% against a FULL baseline.
+const failingRepo = () => repoAt([1, 0], [[1, 0]], FULL);
+// a.ts holds 100% against a HALF baseline.
+const passingRepo = () => repoAt([1, 1], [[1, 1]], HALF);
+
 test('run fails when coverage drops below the committed baseline', () => {
   // Baseline says 100%, artifact says 50% -> regression.
-  const root = makeBaselineRepo({
-    lineHits: [1, 0],
-    branchPaths: [[1, 0]],
-    baselineEntry: FULL,
-  });
-  assert.equal(run(root, { baseRef: 'HEAD~1' }), 1);
+  assert.equal(run(failingRepo(), { baseRef: 'HEAD~1' }), 1);
 });
 
 test('run passes when coverage matches or beats the baseline', () => {
-  const root = makeBaselineRepo({
-    lineHits: [1, 1],
-    branchPaths: [[1, 1]],
-    baselineEntry: HALF,
-  });
-  assert.equal(run(root, { baseRef: 'HEAD~1' }), 0);
+  assert.equal(run(passingRepo(), { baseRef: 'HEAD~1' }), 0);
 });
 
 test('run enforces the floor for files missing from the baseline', () => {
   // New file (no baseline entry), 50% coverage < default 80 floor.
-  const failing = makeBaselineRepo({
-    lineHits: [1, 0],
-    branchPaths: [[1, 0]],
-    baselineEntry: null,
-  });
+  const failing = repoAt([1, 0], [[1, 0]], null);
   assert.equal(run(failing, { baseRef: 'HEAD~1' }), 1);
   // Same file at 100% passes the floor.
-  const passing = makeBaselineRepo({
-    lineHits: [1, 1],
-    branchPaths: [[1, 1]],
-    baselineEntry: null,
-  });
+  const passing = repoAt([1, 1], [[1, 1]], null);
   assert.equal(run(passing, { baseRef: 'HEAD~1' }), 0);
 });
 
@@ -80,11 +77,7 @@ test('run skips when there is no base ref', () => {
 });
 
 test('run passes when the diff has no changed target files', () => {
-  const root = makeBaselineRepo({
-    lineHits: [1, 1],
-    branchPaths: [[1, 1]],
-    baselineEntry: FULL,
-  });
+  const root = repoAt([1, 1], [[1, 1]], FULL);
   // Revert a.ts to v1 content so the only diff is... nothing changed vs
   // HEAD~1? a.ts still differs. Instead commit a docs-only change on top.
   writeTree(root, { 'docs/readme.md': '# hi\n' });
@@ -113,11 +106,7 @@ test('run excuses istanbul-excluded files but fails V8 files with no data', () =
 });
 
 test('run honors diff-coverage allowlist entries', () => {
-  const root = makeBaselineRepo({
-    lineHits: [1, 0],
-    branchPaths: [[1, 0]],
-    baselineEntry: FULL,
-  });
+  const root = failingRepo();
   writeTree(root, {
     '.regression-gate-allowlist.json': JSON.stringify([
       {
@@ -147,16 +136,8 @@ test('run covers scripts targets through the V8 artifact path', () => {
 });
 
 test('--update-baseline writes a deterministic baseline from artifacts', () => {
-  const root = makeBaselineRepo({
-    lineHits: [1, 0],
-    branchPaths: [[1, 0]],
-    baselineEntry: FULL,
-  });
-  const result = runRepoScript('scripts/check-diff-coverage.mjs', [
-    '--root',
-    root,
-    '--update-baseline',
-  ]);
+  const root = failingRepo();
+  const result = cli(root, ['--update-baseline']);
   assert.equal(result.status, 0, result.stderr);
   const file = path.join(root, '.coverage-baseline.json');
   assert.ok(existsSync(file));
@@ -168,26 +149,13 @@ test('--update-baseline writes a deterministic baseline from artifacts', () => {
   });
   // Second run is byte-identical (deterministic).
   const first = readFileSync(file, 'utf8');
-  runRepoScript('scripts/check-diff-coverage.mjs', [
-    '--root',
-    root,
-    '--update-baseline',
-  ]);
+  cli(root, ['--update-baseline']);
   assert.equal(readFileSync(file, 'utf8'), first);
 });
 
 test('CLI entrypoint evaluates the diff and reports violations', () => {
-  const root = makeBaselineRepo({
-    lineHits: [1, 0],
-    branchPaths: [[1, 0]],
-    baselineEntry: FULL,
-  });
-  const result = runRepoScript('scripts/check-diff-coverage.mjs', [
-    '--root',
-    root,
-    '--base',
-    'HEAD~1',
-  ]);
+  const root = failingRepo();
+  const result = cli(root, ['--base', 'HEAD~1']);
   assert.equal(result.status, 1);
   assert.match(result.stderr + result.stdout, /Diff coverage:/);
 });
