@@ -1,16 +1,16 @@
 #!/usr/bin/env node
+import { spawnSync } from 'node:child_process';
 // Vendors canonical files from the dev-standards submodule into a consumer
 // repo, and verifies the vendored tree has not drifted. Zero dependencies;
 // deterministic output (sorted traversal, no timestamps).
 //
 // Usage: node sync-standards.mjs <apply|check|list> [--root <dir>] [--prune]
 import { createHash } from 'node:crypto';
-import { spawnSync } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
-  readFileSync,
   readdirSync,
+  readFileSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -20,7 +20,9 @@ import { fileURLToPath } from 'node:url';
 
 export const LOCKFILE = '.standards-sync.json';
 const MARKER_RE = /<!-- dev-standards:begin ([a-z0-9-]+) -->/g;
-const PROFILES_PATH = fileURLToPath(new URL('./profiles.json', import.meta.url));
+const PROFILES_PATH = fileURLToPath(
+  new URL('./profiles.json', import.meta.url),
+);
 
 function fail(message) {
   const error = new Error(message);
@@ -55,7 +57,11 @@ export function safeRelPath(value, what) {
     fail(`${what} must be relative, got "${value}"`);
   }
   const normalized = path.normalize(value);
-  if (normalized === '..' || normalized === '.' || normalized.startsWith(`..${path.sep}`)) {
+  if (
+    normalized === '..' ||
+    normalized === '.' ||
+    normalized.startsWith(`..${path.sep}`)
+  ) {
     fail(`${what} must be a path inside the repository, got "${value}"`);
   }
   if (normalized.split(path.sep).includes('..')) {
@@ -75,8 +81,14 @@ function loadProfiles() {
   } catch (error) {
     fail(`cannot load sync/profiles.json: ${error.message}`);
   }
-  if (parsed.version !== 1 || typeof parsed.profiles !== 'object' || parsed.profiles === null) {
-    fail('sync/profiles.json: unsupported shape (expected {"version":1,"profiles":{...}})');
+  if (
+    parsed.version !== 1 ||
+    typeof parsed.profiles !== 'object' ||
+    parsed.profiles === null
+  ) {
+    fail(
+      'sync/profiles.json: unsupported shape (expected {"version":1,"profiles":{...}})',
+    );
   }
   return parsed.profiles;
 }
@@ -91,13 +103,22 @@ function resolveProfileEntries(profiles, name, chain = []) {
   }
   const definition = profiles[name];
   if (definition === undefined) {
-    fail(`profile "${name}" not found (referenced by "${chain[chain.length - 1] ?? 'standards.config.json'}")`);
+    fail(
+      `profile "${name}" not found (referenced by "${chain[chain.length - 1] ?? 'standards.config.json'}")`,
+    );
   }
   if (Array.isArray(definition)) {
     return definition;
   }
-  if (typeof definition === 'object' && definition !== null && Array.isArray(definition.files)) {
-    if (definition.extends !== undefined && typeof definition.extends !== 'string') {
+  if (
+    typeof definition === 'object' &&
+    definition !== null &&
+    Array.isArray(definition.files)
+  ) {
+    if (
+      definition.extends !== undefined &&
+      typeof definition.extends !== 'string'
+    ) {
       fail(`profile "${name}": "extends" must be a profile name string`);
     }
     const base =
@@ -121,9 +142,14 @@ export function loadConfig(root) {
     fail(`standards.config.json is not valid JSON: ${error.message}`);
   }
   if (config.version !== 1) {
-    fail(`standards.config.json: unsupported version ${JSON.stringify(config.version)} (expected 1)`);
+    fail(
+      `standards.config.json: unsupported version ${JSON.stringify(config.version)} (expected 1)`,
+    );
   }
-  config.submodulePath = safeRelPath(config.submodulePath ?? '.standards', 'submodulePath');
+  config.submodulePath = safeRelPath(
+    config.submodulePath ?? '.standards',
+    'submodulePath',
+  );
 
   const profiles = loadProfiles();
   // Profile mappings resolve first; explicit files[] entries are merged on
@@ -135,19 +161,27 @@ export function loadConfig(root) {
     }
     if (!(config.profile in profiles)) {
       fail(
-        `standards.config.json: unknown profile "${config.profile}" (known: ${Object.keys(profiles).sort().join(', ')})`,
+        `standards.config.json: unknown profile "${config.profile}" (known: ${Object.keys(profiles).toSorted().join(', ')})`,
       );
     }
     const profileEntries = resolveProfileEntries(profiles, config.profile);
     profileEntries.forEach((entry, index) => {
-      const from = safeRelPath(entry?.from, `profile "${config.profile}" files[${index}].from`);
-      const to = safeRelPath(entry?.to, `profile "${config.profile}" files[${index}].to`);
+      const from = safeRelPath(
+        entry?.from,
+        `profile "${config.profile}" files[${index}].from`,
+      );
+      const to = safeRelPath(
+        entry?.to,
+        `profile "${config.profile}" files[${index}].to`,
+      );
       byTarget.set(to, { from, to });
     });
   }
   const explicitFiles = config.files ?? [];
   if (!Array.isArray(explicitFiles)) {
-    fail('standards.config.json: "files" must be an array of {from, to} mappings');
+    fail(
+      'standards.config.json: "files" must be an array of {from, to} mappings',
+    );
   }
   const explicitTargets = new Set();
   explicitFiles.forEach((entry, index) => {
@@ -164,8 +198,13 @@ export function loadConfig(root) {
   });
   config.files = [...byTarget.values()];
   for (const { to } of config.files) {
-    if (to === config.submodulePath || to.startsWith(`${config.submodulePath}/`)) {
-      fail(`mapping target "${to}" must not write inside the submodule path "${config.submodulePath}"`);
+    if (
+      to === config.submodulePath ||
+      to.startsWith(`${config.submodulePath}/`)
+    ) {
+      fail(
+        `mapping target "${to}" must not write inside the submodule path "${config.submodulePath}"`,
+      );
     }
     if (to === '.git' || to.startsWith('.git/')) {
       fail(`mapping target "${to}" must not write inside .git`);
@@ -174,11 +213,15 @@ export function loadConfig(root) {
   config.agentsMd = config.agentsMd ?? { file: 'AGENTS.md', fragments: [] };
   config.agentsMd.file = safeRelPath(config.agentsMd.file, 'agentsMd.file');
   if (!Array.isArray(config.agentsMd.fragments)) {
-    fail('standards.config.json: agentsMd.fragments must be an array of fragment names');
+    fail(
+      'standards.config.json: agentsMd.fragments must be an array of fragment names',
+    );
   }
   config.agentsMd.fragments = config.agentsMd.fragments.map((name, index) => {
     if (typeof name !== 'string' || !/^[a-z0-9-]+$/.test(name)) {
-      fail(`agentsMd.fragments[${index}] must match [a-z0-9-]+, got ${JSON.stringify(name)}`);
+      fail(
+        `agentsMd.fragments[${index}] must match [a-z0-9-]+, got ${JSON.stringify(name)}`,
+      );
     }
     return name;
   });
@@ -186,7 +229,7 @@ export function loadConfig(root) {
 }
 
 function* walkFiles(dir, prefix = '') {
-  const entries = readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
+  const entries = readdirSync(dir, { withFileTypes: true }).toSorted((a, b) =>
     a.name.localeCompare(b.name),
   );
   for (const entry of entries) {
@@ -280,7 +323,9 @@ export function renderAgentsMd(content, config, submoduleDir) {
     }
     const inner = rendered.slice(beginIndex + begin.length, endIndex);
     if (inner.includes('dev-standards:begin')) {
-      fail(`AGENTS.md: marker blocks must not nest - check ordering around "${name}"`);
+      fail(
+        `AGENTS.md: marker blocks must not nest - check ordering around "${name}"`,
+      );
     }
     const fragment = readFragment(submoduleDir, name);
     rendered =
@@ -314,7 +359,7 @@ function readLockfile(root) {
   try {
     return JSON.parse(readFileSync(file, 'utf8'));
   } catch {
-    return { __invalid: true };
+    return { invalidJson: true };
   }
 }
 
@@ -330,14 +375,19 @@ export function expectedTree(root, config) {
   const agentsRel = config.agentsMd.file;
   if (config.agentsMd.fragments.length > 0) {
     if (expected.has(agentsRel)) {
-      fail(`agentsMd.file "${agentsRel}" collides with a files[] mapping target`);
+      fail(
+        `agentsMd.file "${agentsRel}" collides with a files[] mapping target`,
+      );
     }
     const agentsPath = path.join(root, ...agentsRel.split('/'));
     if (!existsSync(agentsPath)) {
       fail(`${agentsRel} not found - agentsMd fragments need a target file`);
     }
     const current = normalizeEol(readFileSync(agentsPath)).toString('utf8');
-    expected.set(agentsRel, Buffer.from(renderAgentsMd(current, config, submoduleDir), 'utf8'));
+    expected.set(
+      agentsRel,
+      Buffer.from(renderAgentsMd(current, config, submoduleDir), 'utf8'),
+    );
   }
   return expected;
 }
@@ -359,7 +409,7 @@ export function apply(root, { prune = false } = {}) {
   const carried = {};
   const pruned = [];
   const keptModified = [];
-  if (previous && !previous.__invalid && previous.files) {
+  if (previous && !previous.invalidJson && previous.files) {
     for (const [staleRel, staleHash] of Object.entries(previous.files)) {
       if (managedFiles.has(staleRel)) continue;
       const staleAbs = path.join(root, ...staleRel.split('/'));
@@ -382,7 +432,9 @@ export function apply(root, { prune = false } = {}) {
     version: 1,
     submoduleSha: sha,
     files: Object.fromEntries(
-      [...managedFiles.entries(), ...Object.entries(carried)].sort(([a], [b]) => a.localeCompare(b)),
+      [...managedFiles.entries(), ...Object.entries(carried)].toSorted(
+        ([a], [b]) => a.localeCompare(b),
+      ),
     ),
   };
   writeFileSync(lockfilePath(root), `${JSON.stringify(lockfile, null, 2)}\n`);
@@ -394,10 +446,12 @@ export function check(root) {
   const config = loadConfig(root);
   const lockfile = readLockfile(root);
   if (!lockfile) {
-    problems.push(`${LOCKFILE} missing - run \`node sync-standards.mjs apply\``);
+    problems.push(
+      `${LOCKFILE} missing - run \`node sync-standards.mjs apply\``,
+    );
     return problems;
   }
-  if (lockfile.__invalid) {
+  if (lockfile.invalidJson) {
     problems.push(`${LOCKFILE} is not valid JSON - run apply to regenerate`);
     return problems;
   }
@@ -443,8 +497,11 @@ export function list(root) {
   const config = loadConfig(root);
   const outputs = collectMappings(config, root);
   const rows = [...outputs.entries()]
-    .map(([dstRel, { srcAbs }]) => ({ dstRel, srcRel: path.relative(root, srcAbs).split(path.sep).join('/') }))
-    .sort((a, b) => a.dstRel.localeCompare(b.dstRel));
+    .map(([dstRel, { srcAbs }]) => ({
+      dstRel,
+      srcRel: path.relative(root, srcAbs).split(path.sep).join('/'),
+    }))
+    .toSorted((a, b) => a.dstRel.localeCompare(b.dstRel));
   return rows;
 }
 
@@ -468,15 +525,23 @@ function parseArgs(argv) {
 function main() {
   const { command, options } = parseArgs(process.argv.slice(2));
   if (!['apply', 'check', 'list'].includes(command)) {
-    fail('usage: sync-standards.mjs <apply|check|list> [--root <dir>] [--prune]');
+    fail(
+      'usage: sync-standards.mjs <apply|check|list> [--root <dir>] [--prune]',
+    );
   }
   if (command === 'apply') {
     const result = apply(options.root, { prune: options.prune });
     const extras = [
       result.pruned.length ? `pruned ${result.pruned.length}` : '',
-      result.keptModified.length ? `kept ${result.keptModified.length} modified orphan(s)` : '',
-    ].filter(Boolean).join(', ');
-    console.log(`applied ${result.written} managed file(s)${extras ? `, ${extras}` : ''}`);
+      result.keptModified.length
+        ? `kept ${result.keptModified.length} modified orphan(s)`
+        : '',
+    ]
+      .filter(Boolean)
+      .join(', ');
+    console.log(
+      `applied ${result.written} managed file(s)${extras ? `, ${extras}` : ''}`,
+    );
   } else if (command === 'check') {
     const problems = check(options.root);
     if (problems.length > 0) {
@@ -494,7 +559,8 @@ function main() {
 }
 
 const invokedAsScript =
-  process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+  process.argv[1] &&
+  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (invokedAsScript) {
   try {
     main();

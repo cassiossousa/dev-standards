@@ -1,0 +1,2 @@
+echo "pre-commit: verify-pre-commit with auto-prioritization (file-scoped fast checks on staged files)"
+npm run verify-pre-commit

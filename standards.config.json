@@ -28,13 +28,15 @@
           "check-script-orchestration",
           "check-supply-chain",
           "check-tree",
-          "check-vocabulary"
+          "check-vocabulary",
+          "check-prettier"
         ],
         "push": [
           "test",
           "check-ascii",
           "check-data-literals",
           "check-gate-exemptions",
+          "check-prettier",
           "check-regression-allowlist",
           "check-script-orchestration",
           "check-supply-chain"
