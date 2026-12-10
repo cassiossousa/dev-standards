@@ -5,24 +5,24 @@ import { resolveRootArg } from './repo-root.mjs';
 // Loads `gateConfig` from the consumer's standards.config.json. Gates call
 // this instead of hardcoding repo layout; fixtures without a config get {}
 // so every gate falls back to its built-in defaults. Result is cached per
-// process - specs that need different configs spawn gate processes.
-let cached;
+// root - specs that need different configs spawn gate processes.
+const cache = new Map();
 
-export function gateConfig() {
-  if (cached !== undefined) return cached;
+export function gateConfig(root) {
+  const resolved = root ?? resolveRootArg();
+  if (cache.has(resolved)) return cache.get(resolved);
+  let cfg = {};
   try {
-    const file = path.join(resolveRootArg(), 'standards.config.json');
-    if (!existsSync(file)) {
-      cached = {};
-      return cached;
+    const file = path.join(resolved, 'standards.config.json');
+    if (existsSync(file)) {
+      const parsed = JSON.parse(readFileSync(file, 'utf8'));
+      if (parsed.gateConfig && typeof parsed.gateConfig === 'object') {
+        cfg = parsed.gateConfig;
+      }
     }
-    const parsed = JSON.parse(readFileSync(file, 'utf8'));
-    cached =
-      parsed.gateConfig && typeof parsed.gateConfig === 'object'
-        ? parsed.gateConfig
-        : {};
   } catch {
-    cached = {};
+    cfg = {};
   }
-  return cached;
+  cache.set(resolved, cfg);
+  return cfg;
 }

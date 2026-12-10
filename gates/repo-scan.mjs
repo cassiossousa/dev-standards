@@ -1,6 +1,6 @@
 // Shared filesystem/config helpers for the repo-level exemption proof
-// gates (confirm-allowlist, check-gate-exemptions). Kept in one
-// module so the two gates cannot drift into clones of each other.
+// gate confirm-allowlist (allowlist + gateConfig proofs). Kept in one
+// module so the proofs cannot drift into clones of each other.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { isExemptPath } from './new-code/targets.mjs';

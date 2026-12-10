@@ -168,16 +168,12 @@
           "to": "scripts/check-gate-lib.spec.mjs"
         },
         {
-          "from": "gates/check-gate-exemptions.mjs",
-          "to": "scripts/check-gate-exemptions.mjs"
-        },
-        {
-          "from": "gates/check-gate-exemptions.spec.mjs",
-          "to": "scripts/check-gate-exemptions.spec.mjs"
-        },
-        {
           "from": "gates/confirm-allowlist.mjs",
           "to": "scripts/confirm-allowlist.mjs"
+        },
+        {
+          "from": "gates/gate-exemptions.mjs",
+          "to": "scripts/gate-exemptions.mjs"
         },
         {
           "from": "gates/confirm-allowlist.spec.mjs",

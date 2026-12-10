@@ -9,7 +9,6 @@ import { runRepoScript } from './spec-helpers.mjs';
 
 const PROOF_GATES = [
   'scripts/confirm-allowlist.mjs',
-  'scripts/check-gate-exemptions.mjs',
   'scripts/check-dependency-versions.mjs',
 ];
 

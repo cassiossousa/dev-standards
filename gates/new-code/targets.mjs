@@ -99,8 +99,8 @@ export function isExemptPath(rel) {
 }
 
 // Exemption check using ONLY the built-in defaults - consumer-declared
-// exemptSegments/infrastructureScripts are ignored. check-gate-exemptions
-// uses this to prove a consumer exemption does not hide real targets: the
+// exemptSegments/infrastructureScripts are ignored. confirm-allowlist's
+// gateConfig proofs use this to prove a consumer exemption does not hide real targets: the
 // question is "would this file need a test without the exemption?".
 const CORE_EXEMPT_SEGMENTS = new Set(DEFAULT_EXEMPT_SEGMENTS);
 function isExemptPathCore(rel) {
@@ -195,7 +195,7 @@ export function isTargetFile(rel, root) {
 
 // isTargetFile ignoring consumer-declared exemptions (vendored lockfile
 // files stay excluded - they are never consumer targets) - the proof
-// primitive for check-gate-exemptions' exemptSegments check.
+// primitive for the gateConfig exemptSegments proof.
 export function isTargetFileCore(rel, root) {
   return isTargetFileWith(rel, root, isExemptPathCore);
 }
