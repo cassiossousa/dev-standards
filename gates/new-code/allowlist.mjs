@@ -1,14 +1,22 @@
-// Allowlist parsing for check-new-code-tests.mjs.
+// Allowlist parsing for check-diff-coverage.mjs. The file excuses
+// coverage-gate targets that no coverage artifact can measure (SPA
+// entry points, Jest harness files). Entries still carry scope so the
+// retired test-mapping gate's historical entries keep parsing; only
+// "diff-coverage" has a live consumer.
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 const ALLOWLIST_NAME = '.regression-gate-allowlist.json';
+// "test-mapping" is a legacy scope kept so existing consumer allowlists
+// stay valid; no live gate consumes it.
 const ALLOWLIST_SCOPES = ['diff-coverage', 'test-mapping'];
 // Machine-checkable exemption classes. confirm-allowlist.mjs is the
 // single deterministic gate that proves every entry's category - entries
-// never carry per-file proofs. Only categories with real allowlist items
-// are declared - add one back together with its proof when needed.
-export const ALLOWLIST_CATEGORIES = ['covered-elsewhere', 'entrypoint'];
+// never carry per-file proofs. "entrypoint" is the only live category:
+// it covers files coverage can never measure by design. The retired
+// test-mapping gate's "covered-elsewhere" category was removed with it -
+// a file that tests reach still needs real coverage data now.
+export const ALLOWLIST_CATEGORIES = ['entrypoint'];
 
 export function allowlistMatches(target, entryPath) {
   return (

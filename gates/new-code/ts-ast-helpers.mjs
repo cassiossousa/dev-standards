@@ -1,4 +1,4 @@
-// TypeScript AST helpers for check-new-code-tests.mjs.
+// TypeScript AST helpers for new-code/targets.mjs.
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 

@@ -22,7 +22,6 @@
           "check-diff-size",
           "check-duplicate-code",
           "check-environment-variables",
-          "check-new-code-tests",
           "confirm-allowlist",
           "check-script-orchestration",
           "check-supply-chain",

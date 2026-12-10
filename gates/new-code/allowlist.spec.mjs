@@ -54,7 +54,7 @@ test('parseAllowlist reads and trims valid entries', () => {
           path: FILE_Y,
           reason: 'coverage unavailable',
           scope: DIFF_COVERAGE_SCOPE,
-          category: 'covered-elsewhere',
+          category: CATEGORY,
         },
       ]),
     );
@@ -66,7 +66,7 @@ test('parseAllowlist reads and trims valid entries', () => {
         path: FILE_Y,
         reason: 'coverage unavailable',
         scope: DIFF_COVERAGE_SCOPE,
-        category: 'covered-elsewhere',
+        category: CATEGORY,
       },
     ]);
   });
@@ -134,12 +134,12 @@ test('parseAllowlist rejects unknown categories', () => {
       path.join(root, ALLOWLIST_FILE),
       JSON.stringify([
         { path: TARGET, reason: 'r', category: 'whatever' },
-        { path: TARGET, reason: 'r', category: 'covered-elsewhere' },
+        { path: TARGET, reason: 'r', category: CATEGORY },
       ]),
     );
     const { entries, errors } = parseAllowlist(root);
     assert.equal(entries.length, 1);
-    assert.equal(entries[0].category, 'covered-elsewhere');
+    assert.equal(entries[0].category, CATEGORY);
     assert.equal(errors.length, 1);
     assert.match(errors[0], /entry 0 has invalid "category"/);
     assert.ok(ALLOWLIST_CATEGORIES.includes('entrypoint'));

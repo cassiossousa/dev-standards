@@ -4,11 +4,10 @@
 //
 //   .regression-gate-allowlist.json - every entry must mechanically prove
 //     its declared `category`:
-//       covered-elsewhere - an asserting spec import-reaches the file, or
-//         the file is itself a spec with a real assertion.
-//       entrypoint        - app bootstrap file (main/index/entry basename
+//       entrypoint - app bootstrap file (main/index/entry basename
 //         at a src root) referenced by index.html or a package.json
-//         entry field.
+//         entry field. This is the only live category: it covers files
+//         coverage can never measure by design.
 //   standards.config.json gateConfig - every exemption key is proven by
 //     proveGateConfigExemptions (gate-exemptions.mjs).
 //
@@ -18,9 +17,7 @@ import path from 'node:path';
 import { proveGateConfigExemptions } from './gate-exemptions.mjs';
 import { createLogger } from './logger.mjs';
 import { ALLOWLIST_CATEGORIES, parseAllowlist } from './new-code/allowlist.mjs';
-import { createAssertionChecker } from './new-code/evaluate.mjs';
-import { allSpecFiles, importCoveredFiles } from './new-code/imports.mjs';
-import { isExemptPath, isTestFilePath } from './new-code/targets.mjs';
+import { isExemptPath } from './new-code/targets.mjs';
 import { resolveRootArg } from './repo-root.mjs';
 import {
   listFilesUnder,
@@ -32,6 +29,7 @@ const log = createLogger('confirm-allowlist');
 const ROOT = resolveRootArg();
 const ALLOWLIST_NAME = '.regression-gate-allowlist.json';
 const ENTRYPOINT_BASENAMES = new Set(['main', 'index', 'entry', 'bootstrap']);
+const TEST_FILE = /\.(?:test|spec)\.[cm]?[jt]sx?$/;
 
 function isDirEntry(p) {
   return p.endsWith('/');
@@ -50,21 +48,11 @@ function entryFiles(p) {
   const norm = normalizeRelPath(p);
   if (!isDirEntry(norm)) return existsInTree(norm) ? [norm] : [];
   return listFilesUnder(ROOT, norm).filter(
-    (rel) => !isExemptPath(rel) && !isTestFilePath(rel),
+    (rel) => !isExemptPath(rel) && !TEST_FILE.test(rel),
   );
 }
 
 // ----- category proofs -------------------------------------------------
-
-function proofCoveredElsewhere(entry, coveredSet) {
-  const files = entryFiles(entry.path);
-  if (files.length === 0) return 'no existing files match this entry';
-  const uncovered = files.filter((rel) => !coveredSet.has(rel));
-  if (uncovered.length > 0) {
-    return `${uncovered.length} file(s) not reached by any asserting spec: ${uncovered.slice(0, 3).join(', ')}`;
-  }
-  return null;
-}
 
 // Entrypoints sit directly under a src/ root: src/main.tsx or
 // apps/<app>/src/main.tsx - never deep in feature code.
@@ -112,8 +100,6 @@ function proofEntrypoint(root, entry) {
 }
 
 const PROOFS = {
-  'covered-elsewhere': (_root, entry, ctx) =>
-    proofCoveredElsewhere(entry, ctx.covered),
   entrypoint: (root, entry) => proofEntrypoint(root, entry),
 };
 
@@ -135,23 +121,6 @@ if (!existsSync(allowlistPath)) {
     if (entries.length === 0) {
       log.info('confirm-allowlist: empty allowlist');
     } else {
-      const ctx = {
-        hasAssertion: createAssertionChecker(ROOT),
-        covered: null,
-      };
-      // Lazily compute the import-covered set only when a covered-elsewhere
-      // entry exists - the walk is the expensive part of this gate.
-      const needsCoverage = entries.some(
-        (e) => e.category === 'covered-elsewhere',
-      );
-      if (needsCoverage) {
-        ctx.covered = importCoveredFiles(
-          ROOT,
-          allSpecFiles(ROOT),
-          ctx.hasAssertion,
-        );
-      }
-
       const seen = new Set();
       for (const entry of entries) {
         const norm = normalizeRelPath(entry.path);
@@ -172,11 +141,11 @@ if (!existsSync(allowlistPath)) {
         // Stale-but-existing check for file entries is covered above;
         // directory entries that match no files are also stale.
         const files = entryFiles(norm);
-        if (files.length === 0 && !isTestFilePath(norm)) {
+        if (files.length === 0 && !TEST_FILE.test(norm)) {
           stale.push(norm);
           continue;
         }
-        const fail = PROOFS[entry.category](ROOT, entry, ctx);
+        const fail = PROOFS[entry.category](ROOT, entry);
         if (fail !== null)
           violations.push(`${norm} [${entry.category}]: ${fail}`);
       }

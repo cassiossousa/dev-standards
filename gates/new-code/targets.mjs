@@ -1,7 +1,8 @@
-// Target classification + test-mapping helpers for check-new-code-tests.mjs.
+// Coverage-target classification shared by check-diff-coverage.mjs and the
+// confirm-allowlist gateConfig proofs: which repo-relative files count as
+// measurable source that a coverage gate can demand data for.
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import ts from 'typescript';
 import { gateConfig } from '../gate-config.mjs';
 import { isPureReexportBarrel, isPureTypeModule } from './ts-ast-helpers.mjs';
 
@@ -40,7 +41,7 @@ function exemptSegments() {
   ]);
 }
 
-// Dev-tool script basenames exempt from the test requirement; consumers list
+// Dev-tool script basenames exempt from coverage demands; consumers list
 // theirs via gateConfig.newCodeTests.infrastructureScripts.
 function isInfrastructureScript(rel) {
   const configured = gateConfig().newCodeTests?.infrastructureScripts;
@@ -58,10 +59,6 @@ const EXEMPT_EXT = /\.(?:json|md|css|html|snap)$/;
 
 function posixBasename(rel) {
   return rel.slice(rel.lastIndexOf('/') + 1);
-}
-
-function escapeRegExp(text) {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 function hasExemptSegment(segments, exempt) {
@@ -100,31 +97,12 @@ export function isExemptPath(rel) {
 
 // Exemption check using ONLY the built-in defaults - consumer-declared
 // exemptSegments/infrastructureScripts are ignored. confirm-allowlist's
-// gateConfig proofs use this to prove a consumer exemption does not hide real targets: the
-// question is "would this file need a test without the exemption?".
+// gateConfig proofs use this to prove a consumer exemption does not hide
+// measurable targets: the question is "would this file count without the
+// exemption?".
 const CORE_EXEMPT_SEGMENTS = new Set(DEFAULT_EXEMPT_SEGMENTS);
 function isExemptPathCore(rel) {
   return isExemptPathWith(rel, CORE_EXEMPT_SEGMENTS, false);
-}
-
-// A changed file that counts as "a test landed in this change" for the
-// no-test tripwire: spec/test naming outside exempt surfaces (e2e/,
-// generated/, docs/, ...).
-export function isTestFilePath(rel) {
-  return TEST_FILE.test(posixBasename(rel)) && !isExemptPath(rel);
-}
-// TypeScript ScriptKind for a file based on its extension.
-export function scriptKindFor(rel) {
-  const ext = rel.slice(rel.lastIndexOf('.'));
-  const kindMap = {
-    '.ts': ts.ScriptKind.TS,
-    '.tsx': ts.ScriptKind.TSX,
-    '.js': ts.ScriptKind.JS,
-    '.jsx': ts.ScriptKind.JSX,
-    '.mjs': ts.ScriptKind.JS,
-    '.cjs': ts.ScriptKind.JS,
-  };
-  return kindMap[ext] ?? ts.ScriptKind.Unknown;
 }
 
 function isNonSourceName(base) {
@@ -156,9 +134,8 @@ function isRuntimeSourceTarget(rel, base, root) {
 }
 
 // Files listed in the consumer's .standards-sync.json lockfile are vendored
-// upstream bytes: consumers cannot edit them, so demanding a consumer-authored
-// covering spec is unprovable (upstream ships its own specs, which the
-// assertion checker cannot always recognize through spec-helpers).
+// upstream bytes: consumers cannot edit them, so demanding consumer-side
+// coverage for them is unprovable (upstream ships its own specs).
 const vendoredCache = new Map();
 function vendoredFiles(root) {
   if (!vendoredCache.has(root)) {
@@ -198,81 +175,4 @@ export function isTargetFile(rel, root) {
 // primitive for the gateConfig exemptSegments proof.
 export function isTargetFileCore(rel, root) {
   return isTargetFileWith(rel, root, isExemptPathCore);
-}
-
-// The tree a target's tests must live under: apps scope to src/, packages
-// scope to the package root (they have no src/ dir).
-const PATH_SEPARATOR = '/';
-const SCRIPTS_PREFIX = 'scripts/';
-const ORCHESTRATORS_PREFIX = 'orchestrators/';
-
-export function workspaceSourceRoot(target) {
-  if (target.startsWith(SCRIPTS_PREFIX)) return SCRIPTS_PREFIX;
-  if (target.startsWith(ORCHESTRATORS_PREFIX)) return ORCHESTRATORS_PREFIX;
-  const segments = target.split(PATH_SEPARATOR);
-  if (segments[0] === 'apps')
-    return `${segments.slice(0, 3).join(PATH_SEPARATOR)}${PATH_SEPARATOR}`;
-  return `${segments.slice(0, 2).join(PATH_SEPARATOR)}${PATH_SEPARATOR}`;
-}
-
-function stemOf(rel) {
-  return posixBasename(rel).replace(/\.(?:ts|tsx|[cm]?js)$/, '');
-}
-
-// Concrete + pattern expectations shown in FAIL output.
-function scriptSpecDirectory(target) {
-  const directory = path.posix.dirname(target);
-  return directory === '.' ? '' : `${directory}/`;
-}
-
-function isScriptSurface(target) {
-  return target.startsWith('scripts/') || target.startsWith('orchestrators/');
-}
-
-export function expectedTestsFor(target) {
-  if (isScriptSurface(target)) {
-    const name = stemOf(target);
-    const directory = scriptSpecDirectory(target);
-    return [
-      `${directory}${name}.spec.mjs`,
-      `or any ${directory}*.spec.mjs containing "${name}"`,
-    ];
-  }
-  const root = workspaceSourceRoot(target);
-  const stem = escapeRegExp(stemOf(target));
-  return [
-    `a sibling ${stemOf(target)}.test.ts(x)/.spec.ts(x)`,
-    `or any ${root}** file named ${stem}.{test,spec}.{ts,tsx}`,
-  ];
-}
-
-// Changed files that map to `target` as its covering test(s).
-export function coveringTests(target, changedSet) {
-  if (isScriptSurface(target)) {
-    const name = stemOf(target);
-    const directory = scriptSpecDirectory(target);
-    const primary = `${directory}${name}.spec.mjs`;
-    return [...changedSet]
-      .filter((file) => {
-        if (file === primary) return true;
-        return (
-          file.startsWith(directory) &&
-          file.split('/').length ===
-            directory.split('/').filter(Boolean).length + 1 &&
-          file.endsWith('.spec.mjs') &&
-          posixBasename(file).includes(name)
-        );
-      })
-      .toSorted();
-  }
-  const root = workspaceSourceRoot(target);
-  const stem = stemOf(target);
-  const testName = new RegExp(
-    `^${escapeRegExp(stem)}\\.(?:test|spec)\\.(?:ts|tsx)$`,
-  );
-  return [...changedSet]
-    .filter(
-      (file) => file.startsWith(root) && testName.test(posixBasename(file)),
-    )
-    .toSorted();
 }

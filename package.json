@@ -18,7 +18,6 @@
     "check-diff-size": "node gates/check-diff-size.mjs",
     "check-duplicate-code": "node gates/check-duplicate-code.mjs",
     "check-environment-variables": "node gates/check-environment-variables.mjs",
-    "check-new-code-tests": "node gates/new-code/check-new-code-tests.mjs",
     "check-script-orchestration": "node gates/check-script-orchestration.mjs",
     "check-supply-chain": "node gates/check-supply-chain.mjs",
     "check-tree": "node gates/check-tree.mjs",

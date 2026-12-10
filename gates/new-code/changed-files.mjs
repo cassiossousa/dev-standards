@@ -1,5 +1,5 @@
-// Changed-file collection for check-new-code-tests.mjs - git plumbing kept
-// separate so the gate module stays under the file-size lint budget.
+// Changed-file collection for the coverage gates - git plumbing kept
+// separate so gate modules stay under the file-size lint budget.
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
@@ -50,9 +50,4 @@ export function collectChangedFiles(root, base) {
   collect(gitTry([...DIFF_ARGS, 'HEAD'], root));
   collect(gitTry(['ls-files', '--others', '--exclude-standard'], root));
   return [...files].toSorted();
-}
-
-// Pre-commit mode: only what is actually staged for this commit.
-export function collectStagedFiles(root) {
-  return normalizePaths(gitTry([...DIFF_ARGS, '--cached'], root), root);
 }

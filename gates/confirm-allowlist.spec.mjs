@@ -10,16 +10,6 @@ import {
 const SCRIPT = 'scripts/confirm-allowlist.mjs';
 const PREFIX = 'reg-allowlist-';
 
-const REAL_SPEC = [
-  "import { test } from 'node:test';",
-  "import assert from 'node:assert/strict';",
-  "import { w } from './widget';",
-  "test('works', () => {",
-  '  assert.equal(w, 1);',
-  '});',
-  '',
-].join('\n');
-
 function allowlist(entries) {
   return { '.regression-gate-allowlist.json': JSON.stringify(entries) };
 }
@@ -33,29 +23,6 @@ test('pass: no allowlist file', () => {
     'apps/demo/src/widget.ts': 'export const w = 1;\n',
   });
   expectGateOk(result);
-});
-
-test('pass: covered-elsewhere proven by an importing spec', () => {
-  const result = runGateOnTree(PREFIX, SCRIPT, {
-    'apps/demo/src/feature/widget.ts': 'export const w = 1;\n',
-    'apps/demo/src/feature/widget.spec.ts': REAL_SPEC,
-    ...allowlist([
-      entry('apps/demo/src/feature/widget.ts', 'covered-elsewhere'),
-    ]),
-  });
-  expectGateOk(result);
-});
-
-test('falsification: covered-elsewhere without an importing spec fails', () => {
-  const result = runGateOnTree(PREFIX, SCRIPT, {
-    'apps/demo/src/feature/widget.ts': 'export const w = 1;\n',
-    'apps/demo/src/feature/widget.spec.ts':
-      "import { test } from 'node:test';\ntest('x', () => {});\n",
-    ...allowlist([
-      entry('apps/demo/src/feature/widget.ts', 'covered-elsewhere'),
-    ]),
-  });
-  expectGateFail(result, /not reached by any asserting spec/);
 });
 
 test('pass: entrypoint proven by index.html reference', () => {
@@ -89,7 +56,9 @@ test('falsification: entrypoint basename without src root fails', () => {
 test('falsification: removed categories are rejected', () => {
   const result = runGateOnTree(PREFIX, SCRIPT, {
     'scripts/mystery.mjs': 'console.log("?");\n',
-    ...allowlist([entry('scripts/mystery.mjs', 'manual-ops')]),
+    // covered-elsewhere was retired with the test-mapping gate - entries
+    // must use a live category.
+    ...allowlist([entry('scripts/mystery.mjs', 'covered-elsewhere')]),
   });
   expectGateFail(result, /invalid "category"|unknown category/);
 });
@@ -97,7 +66,7 @@ test('falsification: removed categories are rejected', () => {
 test('falsification: stale entry fails', () => {
   const result = runGateOnTree(PREFIX, SCRIPT, {
     'apps/demo/src/real.ts': 'export const r = 1;\n',
-    ...allowlist([entry('scripts/gone-forever.mjs', 'covered-elsewhere')]),
+    ...allowlist([entry('scripts/gone-forever.mjs', 'entrypoint')]),
   });
   expectGateFail(result, /Stale allowlist entry/);
 });
