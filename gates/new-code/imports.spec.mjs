@@ -88,6 +88,16 @@ test('asserting spec naming a script basename covers it without an import', () =
   assert.ok(covered.has('scripts/hook.mjs'));
 });
 
+test('asserting spec naming a script by repo-relative path covers it', () => {
+  const root = makeTmpRoot('cnci-path-', {
+    'scripts/hook.mjs': 'process.exit(0);\n',
+    'scripts/hook.spec.mjs':
+      "import { test } from 'node:test';\nconst SCRIPT = 'scripts/hook.mjs';\ntest('t', () => { if (SCRIPT === '') throw new Error('x'); });\n",
+  });
+  const covered = importCoveredFiles(root, allSpecFiles(root), () => true);
+  assert.ok(covered.has('scripts/hook.mjs'));
+});
+
 test('falsification: unquoted mentions and stub specs cover nothing', () => {
   const root = makeTmpRoot('cnci-mention-', {
     'scripts/hook.mjs': 'process.exit(0);\n',

@@ -109,6 +109,21 @@ test('pass: singleProcessGates owned and non-orchestrating', () => {
   expectGateOk(result);
 });
 
+test('pass: singleProcessGates may live in a workspace scripts dir', () => {
+  const result = runGateOnTree(PREFIX, SCRIPT, {
+    ...config({
+      scriptOrchestration: {
+        singleProcessGates: ['apps/demo/scripts/check-manual.mjs'],
+      },
+    }),
+    'package.json': JSON.stringify({
+      scripts: { 'check:manual': 'node apps/demo/scripts/check-manual.mjs' },
+    }),
+    'apps/demo/scripts/check-manual.mjs': 'console.log("manual");\n',
+  });
+  expectGateOk(result);
+});
+
 test('falsification: singleProcessGate that orchestrates fails', () => {
   const result = runGateOnTree(PREFIX, SCRIPT, {
     ...config({
