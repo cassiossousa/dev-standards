@@ -37,7 +37,11 @@ function parseComparator(text) {
   if (xMatch) {
     return {
       op,
-      base: [Number(xMatch[1]), xMatch[2] === undefined ? 0 : Number(xMatch[2]), 0],
+      base: [
+        Number(xMatch[1]),
+        xMatch[2] === undefined ? 0 : Number(xMatch[2]),
+        0,
+      ],
       precision: xMatch[2] === undefined ? 1 : 2,
     };
   }
@@ -76,16 +80,11 @@ function boundsFor(comp) {
       };
     case '^': {
       const upper =
-        maj > 0
-          ? [maj + 1, 0, 0]
-          : min > 0
-            ? [0, min + 1, 0]
-            : [0, 0, pat + 1];
+        maj > 0 ? [maj + 1, 0, 0] : min > 0 ? [0, min + 1, 0] : [0, 0, pat + 1];
       return { lower: comp.base, upper };
     }
     case '~': {
-      const upper =
-        comp.precision <= 1 ? [maj + 1, 0, 0] : [maj, min + 1, 0];
+      const upper = comp.precision <= 1 ? [maj + 1, 0, 0] : [maj, min + 1, 0];
       return { lower: comp.base, upper };
     }
     default:
@@ -111,10 +110,16 @@ function branchBounds(branch) {
     if (comp === null) return null;
     const bounds = boundsFor(comp);
     if (bounds === null) return null;
-    if (bounds.lower !== null && (lower === null || compare(bounds.lower, lower) > 0)) {
+    if (
+      bounds.lower !== null &&
+      (lower === null || compare(bounds.lower, lower) > 0)
+    ) {
       lower = bounds.lower;
     }
-    if (bounds.upper !== null && (upper === null || compare(bounds.upper, upper) < 0)) {
+    if (
+      bounds.upper !== null &&
+      (upper === null || compare(bounds.upper, upper) < 0)
+    ) {
       upper = bounds.upper;
     }
   }

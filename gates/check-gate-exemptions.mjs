@@ -23,8 +23,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { gateConfig } from './gate-config.mjs';
 import { createLogger } from './logger.mjs';
-import { resolveRootArg } from './repo-root.mjs';
 import { isExemptPath, isTargetFileCore } from './new-code/targets.mjs';
+import { resolveRootArg } from './repo-root.mjs';
 import {
   normalizeRelPath,
   owningCommands,
@@ -135,7 +135,8 @@ function checkArray(key, value, itemProof) {
       return;
     }
     const fail = itemProof(item.trim(), i);
-    if (fail !== null) violations.push(`gateConfig.${key}[${i}] "${item}": ${fail}`);
+    if (fail !== null)
+      violations.push(`gateConfig.${key}[${i}] "${item}": ${fail}`);
   });
 }
 
@@ -143,9 +144,7 @@ function proofExemptSegments(segment) {
   if (segment === '' || segment.includes('/') || segment.includes('\\')) {
     return 'must be a single path segment, not a path';
   }
-  const matches = allFiles().filter((rel) =>
-    rel.split('/').includes(segment),
-  );
+  const matches = allFiles().filter((rel) => rel.split('/').includes(segment));
   if (matches.length === 0) return 'matches no path in the repo (stale)';
   // Core check: would any matched file need a test if the consumer
   // exemptions did not exist? If yes, the segment is hiding real targets.
@@ -158,9 +157,7 @@ function proofExemptSegments(segment) {
 
 function proofInfrastructureScript(basename) {
   const files = allFiles().filter(
-    (rel) =>
-      SCRIPT_SURFACE.test(rel) &&
-      path.posix.basename(rel) === basename,
+    (rel) => SCRIPT_SURFACE.test(rel) && path.posix.basename(rel) === basename,
   );
   if (files.length === 0) return 'no script file with this basename exists';
   const unowned = files.filter(
@@ -199,12 +196,20 @@ function proofSingleProcessGate(relPath) {
 function proofDependencyAllowlist(obj) {
   if (obj === undefined) return;
   if (obj === null || typeof obj !== 'object' || Array.isArray(obj)) {
-    violations.push('gateConfig.dependencyVersions.allowlist: must be an object mapping dep name to reason');
+    violations.push(
+      'gateConfig.dependencyVersions.allowlist: must be an object mapping dep name to reason',
+    );
     return;
   }
   for (const [name, reason] of Object.entries(obj)) {
-    if (name.trim() === '' || typeof reason !== 'string' || reason.trim() === '') {
-      violations.push(`gateConfig.dependencyVersions.allowlist["${name}"]: needs non-empty name and reason`);
+    if (
+      name.trim() === '' ||
+      typeof reason !== 'string' ||
+      reason.trim() === ''
+    ) {
+      violations.push(
+        `gateConfig.dependencyVersions.allowlist["${name}"]: needs non-empty name and reason`,
+      );
     }
   }
   // Semantic proof (duplication must be forced) is owned by
@@ -281,7 +286,11 @@ function proofDataLiteralFragment(fragment) {
 // ------------------------------------------------------------------ run
 
 const cfg = gateConfig();
-checkArray('newCodeTests.exemptSegments', cfg.newCodeTests?.exemptSegments, proofExemptSegments);
+checkArray(
+  'newCodeTests.exemptSegments',
+  cfg.newCodeTests?.exemptSegments,
+  proofExemptSegments,
+);
 checkArray(
   'newCodeTests.infrastructureScripts',
   cfg.newCodeTests?.infrastructureScripts,
@@ -292,7 +301,11 @@ checkArray(
   cfg.scriptOrchestration?.singleProcessGates,
   proofSingleProcessGate,
 );
-checkArray('duplicateCode.ignore', cfg.duplicateCode?.ignore, proofDuplicateIgnore);
+checkArray(
+  'duplicateCode.ignore',
+  cfg.duplicateCode?.ignore,
+  proofDuplicateIgnore,
+);
 checkArray('lintStaged.ignore', cfg.lintStaged?.ignore, proofLintStagedIgnore);
 checkArray(
   'dataLiterals.exemptFragments',
