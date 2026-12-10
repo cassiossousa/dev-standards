@@ -23,7 +23,11 @@ let root;
 
 function git(args) {
   const result = spawnSync('git', args, { encoding: 'utf8' });
-  assert.equal(result.status, 0, `git ${args.join(' ')} failed: ${result.stderr}`);
+  assert.equal(
+    result.status,
+    0,
+    `git ${args.join(' ')} failed: ${result.stderr}`,
+  );
   return result.stdout.trim();
 }
 
@@ -76,7 +80,18 @@ beforeEach(() => {
   root = mkdtempSync(path.join(tmpdir(), 'sync-standards-'));
   mkdirSync(path.join(root, '.standards'), { recursive: true });
   git(['init', '-q', path.join(root, '.standards')]);
-  git(['-C', path.join(root, '.standards'), '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '--allow-empty', '-qm', 'init']);
+  git([
+    '-C',
+    path.join(root, '.standards'),
+    '-c',
+    'user.email=t@t',
+    '-c',
+    'user.name=t',
+    'commit',
+    '--allow-empty',
+    '-qm',
+    'init',
+  ]);
 });
 
 afterEach(() => {
@@ -85,13 +100,27 @@ afterEach(() => {
 
 describe('safeRelPath', () => {
   it('accepts normal relative paths', () => {
-    assert.equal(safeRelPath('scripts/check-foo.mjs', 'to'), 'scripts/check-foo.mjs');
+    assert.equal(
+      safeRelPath('scripts/check-foo.mjs', 'to'),
+      'scripts/check-foo.mjs',
+    );
     assert.equal(safeRelPath('agents/skills/x/', 'to'), 'agents/skills/x');
   });
 
   it('rejects traversal, absolute, and dot paths', () => {
-    for (const bad of ['../escape', 'a/../../b', '/abs/path', 'C:\\win', '.', '']) {
-      assert.throws(() => safeRelPath(bad, 'to'), /must be|non-empty/, `expected rejection for ${JSON.stringify(bad)}`);
+    for (const bad of [
+      '../escape',
+      'a/../../b',
+      '/abs/path',
+      'C:\\win',
+      '.',
+      '',
+    ]) {
+      assert.throws(
+        () => safeRelPath(bad, 'to'),
+        /must be|non-empty/,
+        `expected rejection for ${JSON.stringify(bad)}`,
+      );
     }
   });
 });
@@ -116,8 +145,13 @@ describe('loadConfig', () => {
   });
 
   it('rejects targets inside the submodule path', () => {
-    writeConfig(baseConfig({ files: [{ from: 'a.mjs', to: '.standards/a.mjs' }] }));
-    assert.throws(() => loadConfig(root), /must not write inside the submodule/);
+    writeConfig(
+      baseConfig({ files: [{ from: 'a.mjs', to: '.standards/a.mjs' }] }),
+    );
+    assert.throws(
+      () => loadConfig(root),
+      /must not write inside the submodule/,
+    );
   });
 });
 
@@ -135,12 +169,21 @@ describe('apply + check', () => {
     );
     const result = apply(root);
     assert.equal(result.written, 2);
-    assert.equal(readConsumer('scripts/check-foo.mjs'), 'export const x = 1;\n');
-    assert.equal(readConsumer('scripts/lib/helper.mjs'), 'export const y = 2;\n');
+    assert.equal(
+      readConsumer('scripts/check-foo.mjs'),
+      'export const x = 1;\n',
+    );
+    assert.equal(
+      readConsumer('scripts/lib/helper.mjs'),
+      'export const y = 2;\n',
+    );
     const lockfile = JSON.parse(readConsumer('.standards-sync.json'));
     assert.equal(lockfile.version, 1);
     assert.ok(lockfile.submoduleSha);
-    assert.deepEqual(Object.keys(lockfile.files).sort(), ['scripts/check-foo.mjs', 'scripts/lib/helper.mjs']);
+    assert.deepEqual(Object.keys(lockfile.files).toSorted(), [
+      'scripts/check-foo.mjs',
+      'scripts/lib/helper.mjs',
+    ]);
     assert.deepEqual(check(root), []);
   });
 
@@ -153,12 +196,21 @@ describe('apply + check', () => {
   });
 
   it('treats CRLF and LF vendored content as identical', () => {
-    writeStd('gates/check-foo.mjs', 'export const x = 1;\r\nexport const y = 2;\r\n');
+    writeStd(
+      'gates/check-foo.mjs',
+      'export const x = 1;\r\nexport const y = 2;\r\n',
+    );
     writeConfig(baseConfig());
     apply(root);
-    assert.equal(readConsumer('scripts/check-foo.mjs'), 'export const x = 1;\nexport const y = 2;\n');
+    assert.equal(
+      readConsumer('scripts/check-foo.mjs'),
+      'export const x = 1;\nexport const y = 2;\n',
+    );
     // A formatter or autocrlf checkout flipping EOL must not register as drift.
-    writeConsumer('scripts/check-foo.mjs', 'export const x = 1;\r\nexport const y = 2;\r\n');
+    writeConsumer(
+      'scripts/check-foo.mjs',
+      'export const x = 1;\r\nexport const y = 2;\r\n',
+    );
     assert.deepEqual(check(root), []);
   });
 
@@ -173,7 +225,10 @@ describe('apply + check', () => {
 
     writeConfig(baseConfig());
     const orphanProblems = check(root).join('\n');
-    assert.match(orphanProblems, /orphaned vendored file .*scripts\/check-bar\.mjs/);
+    assert.match(
+      orphanProblems,
+      /orphaned vendored file .*scripts\/check-bar\.mjs/,
+    );
     assert.match(orphanProblems, /apply --prune/);
   });
 
@@ -184,7 +239,10 @@ describe('apply + check', () => {
     apply(root);
     assert.equal(existsSync(path.join(root, 'scripts', 'check-bar.mjs')), true);
     apply(root, { prune: true });
-    assert.equal(existsSync(path.join(root, 'scripts', 'check-bar.mjs')), false);
+    assert.equal(
+      existsSync(path.join(root, 'scripts', 'check-bar.mjs')),
+      false,
+    );
     assert.deepEqual(check(root), []);
   });
 
@@ -194,7 +252,17 @@ describe('apply + check', () => {
     apply(root);
     writeStd('gates/check-foo.mjs', 'export const x = 2;\n');
     git(['-C', path.join(root, '.standards'), 'add', '-A']);
-    git(['-C', path.join(root, '.standards'), '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'bump']);
+    git([
+      '-C',
+      path.join(root, '.standards'),
+      '-c',
+      'user.email=t@t',
+      '-c',
+      'user.name=t',
+      'commit',
+      '-qm',
+      'bump',
+    ]);
     const problems = check(root).join('\n');
     assert.match(problems, /submodule pin drift/);
   });
@@ -214,21 +282,39 @@ describe('profiles', () => {
     assert.ok(targets.has('scripts/verify-all.mjs'));
     assert.ok(targets.has('orchestrators/script-orchestrator.mjs'));
     assert.ok(targets.has('.husky'), 'husky hooks map as a directory');
-    assert.ok(!targets.has('scripts/check-ascii.mjs'), 'minimal must not include check gates');
-    assert.ok(!targets.has('.agents/skills/'), 'minimal must not include agent skills');
+    assert.ok(
+      !targets.has('scripts/check-ascii.mjs'),
+      'minimal must not include check gates',
+    );
+    assert.ok(
+      !targets.has('.agents/skills/'),
+      'minimal must not include agent skills',
+    );
   });
 
   it('resolves extends chains so standard inherits minimal and full inherits standard', () => {
     writeConfig({ version: 1, profile: 'standard' });
     const standard = new Set(loadConfig(root).files.map((f) => f.to));
-    assert.ok(standard.has('scripts/repo-root.mjs'), 'standard inherits minimal');
-    assert.ok(standard.has('scripts/check-ascii.mjs'), 'standard adds check gates');
-    assert.ok(!standard.has('.agents/skills'), 'standard excludes agent skills');
+    assert.ok(
+      standard.has('scripts/repo-root.mjs'),
+      'standard inherits minimal',
+    );
+    assert.ok(
+      standard.has('scripts/check-ascii.mjs'),
+      'standard adds check gates',
+    );
+    assert.ok(
+      !standard.has('.agents/skills'),
+      'standard excludes agent skills',
+    );
 
     writeConfig({ version: 1, profile: 'full' });
     const full = new Set(loadConfig(root).files.map((f) => f.to));
     assert.ok(full.has('scripts/check-ascii.mjs'), 'full inherits standard');
-    assert.ok(full.has('.devin/config.json'), 'full inherits standard agent hooks');
+    assert.ok(
+      full.has('.devin/config.json'),
+      'full inherits standard agent hooks',
+    );
     assert.ok(full.has('.agents/skills'), 'full adds agent skills');
     assert.ok(full.has('.agents/agents'), 'full adds agent profiles');
   });
@@ -244,12 +330,17 @@ describe('profiles', () => {
     writeConfig({
       version: 1,
       profile: 'minimal',
-      files: [{ from: 'gates/custom-repo-root.mjs', to: 'scripts/repo-root.mjs' }],
+      files: [
+        { from: 'gates/custom-repo-root.mjs', to: 'scripts/repo-root.mjs' },
+      ],
     });
     const config = loadConfig(root);
     const entry = config.files.find((f) => f.to === 'scripts/repo-root.mjs');
     assert.equal(entry.from, 'gates/custom-repo-root.mjs');
-    assert.equal(config.files.filter((f) => f.to === 'scripts/repo-root.mjs').length, 1);
+    assert.equal(
+      config.files.filter((f) => f.to === 'scripts/repo-root.mjs').length,
+      1,
+    );
   });
 
   it('still rejects duplicate targets within explicit files[]', () => {
@@ -267,7 +358,12 @@ describe('profiles', () => {
   // Dir mappings arrive with the trailing slash stripped; the engine tells
   // them apart from file mappings by statSync-ing the source at apply time.
   // The fixture must therefore materialize known dir sources as directories.
-  const PROFILE_DIR_SOURCES = new Set(['hooks/husky', 'gates/new-code', 'agents/skills', 'agents/agents']);
+  const PROFILE_DIR_SOURCES = new Set([
+    'hooks/husky',
+    'gates/new-code',
+    'agents/skills',
+    'agents/agents',
+  ]);
 
   function writeProfileFixture(config, { skipSource } = {}) {
     for (const mapping of config.files) {
@@ -284,20 +380,35 @@ describe('profiles', () => {
     writeConfig({ version: 1, profile: 'minimal' });
     writeProfileFixture(loadConfig(root));
     const result = apply(root);
-    assert.ok(result.written > 20, `expected many vendored files, got ${result.written}`);
-    assert.equal(readConsumer('scripts/repo-root.mjs'), '// gates/repo-root.mjs\n');
+    assert.ok(
+      result.written > 20,
+      `expected many vendored files, got ${result.written}`,
+    );
+    assert.equal(
+      readConsumer('scripts/repo-root.mjs'),
+      '// gates/repo-root.mjs\n',
+    );
     assert.equal(readConsumer('.husky/probe.txt'), 'probe\n');
     assert.deepEqual(check(root), []);
   });
 
   it('fails apply when a profile source is missing (falsification)', () => {
     writeConfig({ version: 1, profile: 'minimal' });
-    writeProfileFixture(loadConfig(root), { skipSource: 'gates/repo-root.mjs' });
-    assert.throws(() => apply(root), /mapping source not found: \.standards\/gates\/repo-root\.mjs/);
+    writeProfileFixture(loadConfig(root), {
+      skipSource: 'gates/repo-root.mjs',
+    });
+    assert.throws(
+      () => apply(root),
+      /mapping source not found: \.standards\/gates\/repo-root\.mjs/,
+    );
   });
 
   it('allows configs with neither profile nor files (agentsMd-only consumers)', () => {
-    writeConfig({ version: 1, submodulePath: '.standards', agentsMd: { file: 'AGENTS.md', fragments: [] } });
+    writeConfig({
+      version: 1,
+      submodulePath: '.standards',
+      agentsMd: { file: 'AGENTS.md', fragments: [] },
+    });
     writeConsumer('AGENTS.md', '# Repo\n');
     const result = apply(root);
     assert.equal(result.written, 0);
@@ -318,12 +429,23 @@ describe('agentsMd fragments', () => {
   ].join('\n');
 
   it('renders canonical fragment content between markers', () => {
-    writeStd('agents-md/universal-rules.md', '# Canonical rules\n\nDo the thing.\n');
+    writeStd(
+      'agents-md/universal-rules.md',
+      '# Canonical rules\n\nDo the thing.\n',
+    );
     writeConsumer('AGENTS.md', agents);
-    writeConfig(baseConfig({ files: [], agentsMd: { file: 'AGENTS.md', fragments: ['universal-rules'] } }));
+    writeConfig(
+      baseConfig({
+        files: [],
+        agentsMd: { file: 'AGENTS.md', fragments: ['universal-rules'] },
+      }),
+    );
     apply(root);
     const rendered = readConsumer('AGENTS.md');
-    assert.match(rendered, /begin universal-rules -->\n# Canonical rules\n\nDo the thing\.\n<!-- dev-standards:end universal-rules -->/);
+    assert.match(
+      rendered,
+      /begin universal-rules -->\n# Canonical rules\n\nDo the thing\.\n<!-- dev-standards:end universal-rules -->/,
+    );
     assert.match(rendered, /repo-specific tail/);
     assert.deepEqual(check(root), []);
   });
@@ -331,7 +453,12 @@ describe('agentsMd fragments', () => {
   it('detects drift inside a marked block', () => {
     writeStd('agents-md/universal-rules.md', 'canonical\n');
     writeConsumer('AGENTS.md', agents);
-    writeConfig(baseConfig({ files: [], agentsMd: { file: 'AGENTS.md', fragments: ['universal-rules'] } }));
+    writeConfig(
+      baseConfig({
+        files: [],
+        agentsMd: { file: 'AGENTS.md', fragments: ['universal-rules'] },
+      }),
+    );
     apply(root);
     writeConsumer(
       'AGENTS.md',
@@ -342,10 +469,18 @@ describe('agentsMd fragments', () => {
 
   it('fails on missing markers, undeclared markers, and nesting', () => {
     writeStd('agents-md/universal-rules.md', 'canonical\n');
-    writeConfig(baseConfig({ files: [], agentsMd: { file: 'AGENTS.md', fragments: ['universal-rules'] } }));
+    writeConfig(
+      baseConfig({
+        files: [],
+        agentsMd: { file: 'AGENTS.md', fragments: ['universal-rules'] },
+      }),
+    );
 
     writeConsumer('AGENTS.md', '# No markers here\n');
-    assert.throws(() => apply(root), /missing marker block for fragment "universal-rules"/);
+    assert.throws(
+      () => apply(root),
+      /missing marker block for fragment "universal-rules"/,
+    );
 
     writeConsumer(
       'AGENTS.md',
@@ -364,7 +499,11 @@ describe('agentsMd fragments', () => {
 describe('renderAgentsMd', () => {
   it('leaves undeclared marker-free content untouched', () => {
     const config = { agentsMd: { file: 'AGENTS.md', fragments: [] } };
-    const out = renderAgentsMd('# Plain\n', config, path.join(root, '.standards'));
+    const out = renderAgentsMd(
+      '# Plain\n',
+      config,
+      path.join(root, '.standards'),
+    );
     assert.equal(out, '# Plain\n');
   });
 });

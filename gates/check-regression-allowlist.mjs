@@ -20,7 +20,6 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { createLogger } from './logger.mjs';
 import { ALLOWLIST_CATEGORIES, parseAllowlist } from './new-code/allowlist.mjs';
-import { fileHasRealAssertion } from './new-code/assertions.mjs';
 import { createAssertionChecker } from './new-code/evaluate.mjs';
 import { allSpecFiles, importCoveredFiles } from './new-code/imports.mjs';
 import { isExemptPath, isTestFilePath } from './new-code/targets.mjs';

@@ -30,7 +30,7 @@ function parseComparator(text) {
   const match = /^(>=|<=|>|<|\^|~|=)?\s*(.+)$/.exec(text.trim());
   if (!match) return null;
   const op = match[1] ?? '=';
-  let ver = match[2].trim();
+  const ver = match[2].trim();
   if (WILDCARD.test(ver)) return { op: 'any', base: [0, 0, 0], precision: 0 };
   // x-ranges: 1.x, 1.2.x
   const xMatch = /^(\d+)(?:\.(\d+))?\.[x*]$/i.exec(ver);
@@ -95,7 +95,6 @@ function boundsFor(comp) {
 // Upper bound for partial versions / exclusive ops: precision 1 bumps the
 // major, precision 2 bumps the minor, precision 3 bumps the patch.
 function bump(base, precision, _dir) {
-  const next = [...base];
   if (precision <= 1) return [base[0] + 1, 0, 0];
   if (precision === 2) return [base[0], base[1] + 1, 0];
   return [base[0], base[1], base[2] + 1];

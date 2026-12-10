@@ -1,6 +1,5 @@
 // Tests for scripts/check-regression-allowlist.mjs - run with
 // `node --test scripts/check-regression-allowlist.spec.mjs`.
-import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   expectGateFail,

@@ -25,11 +25,7 @@ import { gateConfig } from './gate-config.mjs';
 import { createLogger } from './logger.mjs';
 import { isExemptPath, isTargetFileCore } from './new-code/targets.mjs';
 import { resolveRootArg } from './repo-root.mjs';
-import {
-  normalizeRelPath,
-  owningCommands,
-  readJsonSafe,
-} from './repo-scan.mjs';
+import { normalizeRelPath, owningCommands } from './repo-scan.mjs';
 
 const log = createLogger('check-gate-exemptions');
 const ROOT = resolveRootArg();

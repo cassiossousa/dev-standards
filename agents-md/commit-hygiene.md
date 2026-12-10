@@ -2,13 +2,13 @@
 
 Default to targeted local checks; CI is the authoritative full gate.
 
-| Tier        | When                                                              |
-| ----------- | ----------------------------------------------------------------- |
-| Pre-commit  | Every commit - fast file-scoped checks on staged files only       |
-| Commit-msg  | Every commit - conventional-commit format enforced                |
-| Pre-push    | Every push - fast repo gates within a small time budget           |
-| CI          | Every push/PR - the authoritative merge gate                      |
-| Manual deep | High-risk changes only - runtime/deep checks CI excludes          |
+| Tier        | When                                                        |
+| ----------- | ----------------------------------------------------------- |
+| Pre-commit  | Every commit - fast file-scoped checks on staged files only |
+| Commit-msg  | Every commit - conventional-commit format enforced          |
+| Pre-push    | Every push - fast repo gates within a small time budget     |
+| CI          | Every push/PR - the authoritative merge gate                |
+| Manual deep | High-risk changes only - runtime/deep checks CI excludes    |
 
 Before finishing ANY task:
 

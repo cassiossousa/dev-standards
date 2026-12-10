@@ -1,6 +1,5 @@
 // Tests for scripts/check-gate-exemptions.mjs - run with
 // `node --test scripts/check-gate-exemptions.spec.mjs`.
-import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   expectGateFail,
