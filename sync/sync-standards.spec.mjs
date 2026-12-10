@@ -416,6 +416,15 @@ describe('profiles', () => {
   });
 });
 
+function writeAgentsMdConfig() {
+  writeConfig(
+    baseConfig({
+      files: [],
+      agentsMd: { file: 'AGENTS.md', fragments: ['universal-rules'] },
+    }),
+  );
+}
+
 describe('agentsMd fragments', () => {
   const agents = [
     '# My Repo',
@@ -434,12 +443,7 @@ describe('agentsMd fragments', () => {
       '# Canonical rules\n\nDo the thing.\n',
     );
     writeConsumer('AGENTS.md', agents);
-    writeConfig(
-      baseConfig({
-        files: [],
-        agentsMd: { file: 'AGENTS.md', fragments: ['universal-rules'] },
-      }),
-    );
+    writeAgentsMdConfig();
     apply(root);
     const rendered = readConsumer('AGENTS.md');
     assert.match(
