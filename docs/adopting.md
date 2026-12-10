@@ -79,6 +79,32 @@ fails loudly. If you vendor the husky hooks, `.husky/pre-commit` calls
 `npm run verify-pre-push` — provide those scripts (the vendored
 `verify-all.mjs` machinery can back them; see `gateConfig.verify.suites`).
 
+## 4a. Exemptions are proven, not trusted
+
+Every allowlist/exception mechanism is backed by one deterministic gate per
+category — a `reason` string is documentation, never proof:
+
+- `.regression-gate-allowlist.json` entries require a `category`
+  (`covered-elsewhere`, `entrypoint`, `manual-ops`, `types-only`,
+  `verify-step`); `check-regression-allowlist.mjs` mechanically proves each
+  one (import-reachability from an asserting spec, index.html/package.json
+  entry reference, shebang/script ownership, pure-type AST check, or owning
+  verify step). Stale entries fail.
+- `gateConfig.dependencyVersions.allowlist` entries are proven inline by
+  `check-dependency-versions.mjs`: duplication must be forced by mutually
+  exclusive declared ranges or an unsatisfiable resolved version.
+- Other `gateConfig` exemption keys (`newCodeTests.exemptSegments`,
+  `newCodeTests.infrastructureScripts`,
+  `scriptOrchestration.singleProcessGates`, `duplicateCode.ignore`,
+  `lintStaged.ignore`, `dataLiterals.exemptFragments`) are proven by
+  `check-gate-exemptions.mjs` — each entry must match real paths and must
+  not hide test-required targets or hand-written source.
+
+Wire `check-regression-allowlist` and `check-gate-exemptions` into
+`gateConfig.verify.suites` (they are cheap, filesystem-only checks) — run
+them after coverage/test steps so `covered-elsewhere` proofs see the full
+spec tree.
+
 ## 5. Wire CI to the reusable workflows
 
 ```yaml
@@ -92,7 +118,7 @@ jobs:
     # Bump the SHA and the trailing version comment together on releases.
     uses: cassiossousa/dev-standards/.github/workflows/node-verify.yml@<sha> # vX.Y.Z
     with:
-      verify-command: npm run verify
+      verify-command: npm run verify-all
   secrets:
     uses: cassiossousa/dev-standards/.github/workflows/secrets-scan.yml@<sha> # vX.Y.Z
   workflows:

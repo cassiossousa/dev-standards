@@ -50,11 +50,12 @@ const IGNORES = [
 ];
 
 // Config files sitting at workspace roots - the clone-prone set that lives
-// outside the scanned src/e2e/scripts dirs.
-export function configFiles(root) {
+// outside the scanned src/e2e/scripts dirs. `names`/`dirs` parameters let
+// specs exercise the enumeration without depending on ambient gateConfig.
+export function configFiles(root, names = CONFIG_FILE_NAMES) {
   const files = [];
   for (const dir of workspaceDirs(root)) {
-    for (const name of CONFIG_FILE_NAMES) {
+    for (const name of names) {
       const rel = path.join(dir, name);
       if (existsSync(path.join(root, rel))) files.push(rel);
     }
@@ -62,21 +63,28 @@ export function configFiles(root) {
   return files;
 }
 
-export function scanPaths(root) {
+export function scanPaths(root, dirs = SCAN_DIRS) {
   return [
-    ...SCAN_DIRS.filter((dir) => existsSync(path.join(root, dir))),
+    ...dirs.filter((dir) => existsSync(path.join(root, dir))),
     ...configFiles(root),
   ];
 }
 
 function main() {
+  const paths = scanPaths(ROOT);
+  if (paths.length === 0) {
+    // No scan surface configured or present - jscpd with zero path args
+    // would silently scan the whole repo, so skip cleanly instead.
+    log.info('check-duplicate-code: no scan paths - nothing to check');
+    return;
+  }
   const require = createRequire(import.meta.url);
   const jscpdBin = require.resolve('jscpd/run-jscpd.js');
   const result = spawnSync(
     process.execPath,
     [
       jscpdBin,
-      ...scanPaths(ROOT),
+      ...paths,
       '--min-lines',
       '5',
       '--min-tokens',

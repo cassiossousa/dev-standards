@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "gateConfig": {
+    "duplicateCode": {
+      "dirs": [
+        "agents",
+        "agents-md",
+        "config",
+        "gates",
+        "hooks",
+        "orchestrators",
+        "sync"
+      ]
+    },
+    "verify": {
+      "suites": {
+        "all": [
+          "test",
+          "check-ascii",
+          "check-data-literals",
+          "check-dependency-versions",
+          "check-diff-size",
+          "check-duplicate-code",
+          "check-environment-variables",
+          "check-gate-exemptions",
+          "check-new-code-tests",
+          "check-regression-allowlist",
+          "check-script-orchestration",
+          "check-supply-chain",
+          "check-tree",
+          "check-vocabulary"
+        ],
+        "push": [
+          "test",
+          "check-ascii",
+          "check-data-literals",
+          "check-gate-exemptions",
+          "check-regression-allowlist",
+          "check-script-orchestration",
+          "check-supply-chain"
+        ],
+        "agent": [
+          "check-ascii",
+          "check-data-literals",
+          "check-gate-exemptions",
+          "check-regression-allowlist"
+        ]
+      }
+    }
+  }
+}

@@ -9,7 +9,15 @@
   "gateConfig": {
     "verify": {
       "suites": {
-        "all": ["lint", "typecheck", "test", "build"],
+        "all": [
+          "lint",
+          "typecheck",
+          "test",
+          "build",
+          "check-dependency-versions",
+          "check-gate-exemptions",
+          "check-regression-allowlist"
+        ],
         "push": ["lint", "typecheck", "test"],
         "agent": ["lint", "typecheck"]
       }

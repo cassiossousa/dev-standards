@@ -17,10 +17,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  verify:
+  verify-all:
     uses: $/.github/workflows/node-verify.yml
     with:
-      verify-command: npm test
+      verify-command: npm run verify-all
 
   secrets:
     uses: $/.github/workflows/secrets-scan.yml

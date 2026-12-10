@@ -9,7 +9,22 @@
   },
   "scripts": {
     "test": "node --test \"sync/**/*.spec.mjs\" \"gates/**/*.spec.mjs\"",
-    "check": "npm test"
+    "check": "npm test",
+    "verify-all": "node gates/verify-all.mjs --suite all",
+    "verify-push": "node gates/verify-all.mjs --suite push",
+    "check-ascii": "node gates/check-ascii.mjs",
+    "check-data-literals": "node gates/check-data-literals.mjs",
+    "check-dependency-versions": "node gates/check-dependency-versions.mjs",
+    "check-diff-size": "node gates/check-diff-size.mjs",
+    "check-duplicate-code": "node gates/check-duplicate-code.mjs",
+    "check-environment-variables": "node gates/check-environment-variables.mjs",
+    "check-gate-exemptions": "node gates/check-gate-exemptions.mjs",
+    "check-new-code-tests": "node gates/new-code/check-new-code-tests.mjs",
+    "check-regression-allowlist": "node gates/check-regression-allowlist.mjs",
+    "check-script-orchestration": "node gates/check-script-orchestration.mjs",
+    "check-supply-chain": "node gates/check-supply-chain.mjs",
+    "check-tree": "node gates/check-tree.mjs",
+    "check-vocabulary": "node gates/check-vocabulary.mjs"
   },
   "devDependencies": {
     "jscpd": "5.4.3",

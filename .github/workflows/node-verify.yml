@@ -15,16 +15,16 @@ on:
       node-version:
         description: Node.js version for setup-node
         required: false
-        default: '24'
+        default: "24"
         type: string
       fetch-depth:
         description: checkout fetch-depth (0 = full history, needed by diff gates)
         required: false
-        default: '0'
+        default: "0"
         type: string
 
 jobs:
-  verify:
+  verify-all:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
