@@ -1,0 +1,2 @@
+echo "pre-push: verify-pre-push (file-scoped checks + repo gates vs committed tree)"
+npm run verify-pre-push

@@ -24,10 +24,23 @@
     "check-script-orchestration": "node gates/check-script-orchestration.mjs",
     "check-supply-chain": "node gates/check-supply-chain.mjs",
     "check-tree": "node gates/check-tree.mjs",
-    "check-vocabulary": "node gates/check-vocabulary.mjs"
+    "check-vocabulary": "node gates/check-vocabulary.mjs",
+    "check-prettier": "prettier --check .",
+    "lint-staged": "lint-staged",
+    "verify-pre-commit": "node gates/verify-pre-commit.mjs",
+    "verify-pre-push": "node gates/verify-all.mjs --suite push",
+    "prepare": "husky || echo 'husky unavailable (e.g. Vercel install) - skipping git hooks setup'"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.9",
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
+    "husky": "9.1.7",
     "jscpd": "5.4.3",
+    "lint-staged": "17.6.3",
+    "oxlint": "1.96.0",
+    "prettier": "3.10.1",
+    "secretlint": "14.1.0",
     "typescript": "5.9.3"
   }
 }

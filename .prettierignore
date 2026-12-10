@@ -1,0 +1,9 @@
+# Ignore artifacts:
+coverage
+*.log
+
+# Ignore the following files
+README.md
+LICENSE.md
+package.json
+package-lock.json
