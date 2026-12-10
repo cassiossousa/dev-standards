@@ -140,8 +140,7 @@ for (const name of [...shared].toSorted()) {
   if (!ALLOWLIST.has(name)) {
     const detail = [...byVersion.entries()]
       .map(
-        ([version, paths]) =>
-          `${version} (${paths.length}x, e.g. ${paths[0]})`,
+        ([version, paths]) => `${version} (${paths.length}x, e.g. ${paths[0]})`,
       )
       .join('; ');
     violations.push(
@@ -180,7 +179,11 @@ if (unused.length > 0) {
     `Stale ALLOWLIST entries (no longer duplicated - remove them): ${unused.join(', ')}`,
   );
 }
-if (violations.length > 0 || unprovenAllowlist.length > 0 || unused.length > 0) {
+if (
+  violations.length > 0 ||
+  unprovenAllowlist.length > 0 ||
+  unused.length > 0
+) {
   process.exit(1);
 }
 log.info(
