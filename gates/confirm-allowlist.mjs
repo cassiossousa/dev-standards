@@ -56,7 +56,7 @@ function entryFiles(p) {
 
 // ----- category proofs -------------------------------------------------
 
-function proofCoveredElsewhere(root, entry, coveredSet) {
+function proofCoveredElsewhere(entry, coveredSet) {
   const files = entryFiles(entry.path);
   if (files.length === 0) return 'no existing files match this entry';
   const uncovered = files.filter((rel) => !coveredSet.has(rel));
@@ -112,8 +112,8 @@ function proofEntrypoint(root, entry) {
 }
 
 const PROOFS = {
-  'covered-elsewhere': (root, entry, ctx) =>
-    proofCoveredElsewhere(root, entry, ctx.covered),
+  'covered-elsewhere': (_root, entry, ctx) =>
+    proofCoveredElsewhere(entry, ctx.covered),
   entrypoint: (root, entry) => proofEntrypoint(root, entry),
 };
 
