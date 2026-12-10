@@ -323,3 +323,30 @@ test('falsification: non-array exemption fails', () => {
   });
   expectGateFail(result, /must be an array/);
 });
+
+test('pass: exemptSegments proven by .gitignore when dir is absent', () => {
+  const result = runGateOnTree(GATE_PREFIX, SCRIPT, {
+    ...gateConfigFixture({ newCodeTests: { exemptSegments: ['reports'] } }),
+    '.gitignore': 'reports/\n',
+    'apps/demo/src/widget.ts': 'export const w = 1;\n',
+  });
+  expectGateOk(result);
+});
+
+test('pass: duplicateCode.ignore proven by .gitignore when output absent', () => {
+  const result = runGateOnTree(GATE_PREFIX, SCRIPT, {
+    ...gateConfigFixture({ duplicateCode: { ignore: ['**/reports/**'] } }),
+    '.gitignore': 'reports/\n',
+    'apps/demo/src/widget.ts': 'export const w = 1;\n',
+  });
+  expectGateOk(result);
+});
+
+test('falsification: gitignore evidence does not rescue a hiding segment', () => {
+  const result = runGateOnTree(GATE_PREFIX, SCRIPT, {
+    ...gateConfigFixture({ newCodeTests: { exemptSegments: ['feature'] } }),
+    '.gitignore': 'unrelated-dir/\n',
+    'apps/demo/src/feature/widget.ts': 'export const w = 1;\n',
+  });
+  expectGateFail(result, /hides 1 target file/);
+});

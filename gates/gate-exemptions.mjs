@@ -106,6 +106,58 @@ function allFiles() {
   return FILES;
 }
 
+// Tool-output dirs are gitignored, so clean CI trees contain no files under
+// them - "matches nothing" cannot mean stale when a tracked .gitignore names
+// the surface. Index every .gitignore's literal path segments plus raw
+// pattern lines as deterministic evidence.
+let IGNORE_INDEX = null;
+function ignoreIndex() {
+  if (IGNORE_INDEX === null) {
+    const segments = new Set();
+    const lines = [];
+    for (const rel of allFiles().filter(
+      (f) => path.posix.basename(f) === '.gitignore',
+    )) {
+      try {
+        const text = readFileSync(path.join(ROOT, rel), 'utf8');
+        for (const raw of text.split(/\r?\n/)) {
+          const line = raw.trim();
+          if (line === '' || line.startsWith('#')) continue;
+          lines.push(line);
+          for (const part of line.replace(/^!/, '').split('/')) {
+            const seg = part.replace(/^\*+|\*+$/g, '');
+            if (seg !== '') segments.add(seg);
+          }
+        }
+      } catch {
+        // unreadable ignore file - contributes no evidence
+      }
+    }
+    IGNORE_INDEX = { segments, lines };
+  }
+  return IGNORE_INDEX;
+}
+
+// A needle counts as ignored-evidence when every '/'-separated part is an
+// ignored path segment, or some ignore pattern line contains it verbatim
+// (covers multi-segment fragments like 'src/generated').
+function ignoreEvidence(needles) {
+  const { segments, lines } = ignoreIndex();
+  return needles.every((needle) => {
+    const parts = needle.split('/').filter((p) => p !== '');
+    const partsIgnored = parts.every((p) => segments.has(p));
+    return partsIgnored || lines.some((line) => line.includes(needle));
+  });
+}
+
+// Literal (non-glob) path segments of a pattern like **/foo/**/bar.txt.
+function globLiteralSegments(glob) {
+  return glob
+    .split('/')
+    .map((part) => part.replace(/^\*+|\*+$/g, ''))
+    .filter((part) => part !== '');
+}
+
 function hasGeneratedMarker(rel) {
   const abs = path.join(ROOT, rel);
   try {
@@ -143,7 +195,9 @@ function proofExemptSegments(segment) {
     return 'must be a single path segment, not a path';
   }
   const matches = allFiles().filter((rel) => rel.split('/').includes(segment));
-  if (matches.length === 0) return 'matches no path in the repo (stale)';
+  if (matches.length === 0 && !ignoreEvidence([segment])) {
+    return 'matches no path in the repo (stale)';
+  }
   // Core check: would any matched file need a test if the consumer
   // exemptions did not exist? If yes, the segment is hiding real targets.
   const hiding = matches.filter((rel) => isTargetFileCore(rel, ROOT));
@@ -248,7 +302,11 @@ function proofDuplicateIgnore(pattern) {
     return 'is not a valid glob pattern';
   }
   const matches = allFiles().filter((rel) => re.test(rel));
-  if (matches.length === 0) return 'matches no file in the repo (stale)';
+  if (matches.length === 0) {
+    return ignoreEvidence(globLiteralSegments(pattern))
+      ? null
+      : 'matches no file in the repo (stale)';
+  }
   if (matches.length >= allFiles().length) {
     return 'matches every file in the repo';
   }
@@ -257,7 +315,11 @@ function proofDuplicateIgnore(pattern) {
 
 function proofLintStagedIgnore(substr) {
   const matches = allFiles().filter((rel) => rel.includes(substr));
-  if (matches.length === 0) return 'matches no file in the repo (stale)';
+  if (matches.length === 0) {
+    return ignoreEvidence([substr])
+      ? null
+      : 'matches no file in the repo (stale)';
+  }
   // Every ignored file must be a surface fast tools cannot own: generated
   // marker, sync-managed, or a non-lintable extension/dir.
   const handSource = matches.filter((rel) => {
@@ -275,7 +337,7 @@ function proofLintStagedIgnore(substr) {
 function proofDataLiteralFragment(fragment) {
   if (fragment === '') return 'must be a non-empty path fragment';
   const matches = allFiles().filter((rel) => rel.includes(fragment));
-  if (matches.length === 0) {
+  if (matches.length === 0 && !ignoreEvidence([fragment])) {
     return 'occurs in no repo path (stale - delete it)';
   }
   return null;
@@ -288,6 +350,7 @@ function proofDataLiteralFragment(fragment) {
 export function proveGateConfigExemptions(root) {
   ROOT = root;
   FILES = null;
+  IGNORE_INDEX = null;
   violations.length = 0;
 
   const cfg = gateConfig(root);
