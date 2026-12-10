@@ -176,12 +176,12 @@
           "to": "scripts/check-gate-exemptions.spec.mjs"
         },
         {
-          "from": "gates/check-regression-allowlist.mjs",
-          "to": "scripts/check-regression-allowlist.mjs"
+          "from": "gates/confirm-allowlist.mjs",
+          "to": "scripts/confirm-allowlist.mjs"
         },
         {
-          "from": "gates/check-regression-allowlist.spec.mjs",
-          "to": "scripts/check-regression-allowlist.spec.mjs"
+          "from": "gates/confirm-allowlist.spec.mjs",
+          "to": "scripts/confirm-allowlist.spec.mjs"
         },
         { "from": "gates/semver-lite.mjs", "to": "scripts/semver-lite.mjs" },
         {

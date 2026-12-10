@@ -1,5 +1,5 @@
-// Tests for scripts/check-regression-allowlist.mjs - run with
-// `node --test scripts/check-regression-allowlist.spec.mjs`.
+// Tests for scripts/confirm-allowlist.mjs - run with
+// `node --test scripts/confirm-allowlist.spec.mjs`.
 import test from 'node:test';
 import {
   expectGateFail,
@@ -7,7 +7,7 @@ import {
   runGateOnTree,
 } from './spec-helpers.mjs';
 
-const SCRIPT = 'scripts/check-regression-allowlist.mjs';
+const SCRIPT = 'scripts/confirm-allowlist.mjs';
 const PREFIX = 'reg-allowlist-';
 
 const REAL_SPEC = [
@@ -86,90 +86,18 @@ test('falsification: entrypoint basename without src root fails', () => {
   expectGateFail(result, /entrypoint/);
 });
 
-test('pass: manual-ops proven by shebang', () => {
-  const result = runGateOnTree(PREFIX, SCRIPT, {
-    'scripts/backup-prod.mjs': '#!/usr/bin/env node\nconsole.log("backup");\n',
-    ...allowlist([entry('scripts/backup-prod.mjs', 'manual-ops')]),
-  });
-  expectGateOk(result);
-});
-
-test('pass: manual-ops proven by package.json script', () => {
-  const result = runGateOnTree(PREFIX, SCRIPT, {
-    'package.json': JSON.stringify({
-      scripts: { 'db:restore': 'node scripts/restore-prod.mjs' },
-    }),
-    'scripts/restore-prod.mjs': 'console.log("restore");\n',
-    ...allowlist([entry('scripts/restore-prod.mjs', 'manual-ops')]),
-  });
-  expectGateOk(result);
-});
-
-test('falsification: manual-ops on a non-ops file fails', () => {
-  const result = runGateOnTree(PREFIX, SCRIPT, {
-    'apps/demo/src/util.ts': 'export const u = 1;\n',
-    ...allowlist([entry('apps/demo/src/util.ts', 'manual-ops')]),
-  });
-  expectGateFail(result, /not an executable under scripts/);
-});
-
-test('falsification: orphan manual-ops script fails', () => {
+test('falsification: removed categories are rejected', () => {
   const result = runGateOnTree(PREFIX, SCRIPT, {
     'scripts/mystery.mjs': 'console.log("?");\n',
     ...allowlist([entry('scripts/mystery.mjs', 'manual-ops')]),
   });
-  expectGateFail(result, /no shebang and no package.json script/);
-});
-
-test('pass: types-only proven by .d.ts', () => {
-  const result = runGateOnTree(PREFIX, SCRIPT, {
-    'packages/ui/src/types.d.ts': 'export interface Foo { x: string }\n',
-    ...allowlist([entry('packages/ui/src/types.d.ts', 'types-only')]),
-  });
-  expectGateOk(result);
-});
-
-test('pass: types-only proven by pure type module', () => {
-  const result = runGateOnTree(PREFIX, SCRIPT, {
-    'packages/ui/src/contracts.ts':
-      'export interface Contract { id: string }\nexport type Kind = "a" | "b";\n',
-    ...allowlist([entry('packages/ui/src/contracts.ts', 'types-only')]),
-  });
-  expectGateOk(result);
-});
-
-test('falsification: types-only on runtime code fails', () => {
-  const result = runGateOnTree(PREFIX, SCRIPT, {
-    'packages/ui/src/widget.ts':
-      'export const w = compute();\nfunction compute() { return 1; }\n',
-    ...allowlist([entry('packages/ui/src/widget.ts', 'types-only')]),
-  });
-  expectGateFail(result, /not a pure type module/);
-});
-
-test('pass: verify-step proven by package.json script', () => {
-  const result = runGateOnTree(PREFIX, SCRIPT, {
-    'package.json': JSON.stringify({
-      scripts: { 'check:contract': 'node scripts/check-api-contract.mjs' },
-    }),
-    'scripts/check-api-contract.mjs': 'console.log("contract");\n',
-    ...allowlist([entry('scripts/check-api-contract.mjs', 'verify-step')]),
-  });
-  expectGateOk(result);
-});
-
-test('falsification: verify-step unreferenced fails', () => {
-  const result = runGateOnTree(PREFIX, SCRIPT, {
-    'scripts/orphan-gate.mjs': 'console.log("orphan");\n',
-    ...allowlist([entry('scripts/orphan-gate.mjs', 'verify-step')]),
-  });
-  expectGateFail(result, /not referenced by any package.json script/);
+  expectGateFail(result, /invalid "category"|unknown category/);
 });
 
 test('falsification: stale entry fails', () => {
   const result = runGateOnTree(PREFIX, SCRIPT, {
     'apps/demo/src/real.ts': 'export const r = 1;\n',
-    ...allowlist([entry('scripts/gone-forever.mjs', 'manual-ops')]),
+    ...allowlist([entry('scripts/gone-forever.mjs', 'covered-elsewhere')]),
   });
   expectGateFail(result, /Stale allowlist entry/);
 });

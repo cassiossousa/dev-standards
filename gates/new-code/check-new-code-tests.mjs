@@ -53,7 +53,7 @@
 // "scope": "test-mapping" | "diff-coverage"}.
 // Scope is optional and unscoped entries apply to both gates. Entries
 // matching no target in this diff are warn-only; malformed entries fail.
-// Category proofs are enforced by check-regression-allowlist.mjs - the
+// Category proofs are enforced by confirm-allowlist.mjs - the
 // single deterministic gate for this allowlist category.
 //
 // Deterministic: git + filesystem + TS AST only, sorted output, arg-array

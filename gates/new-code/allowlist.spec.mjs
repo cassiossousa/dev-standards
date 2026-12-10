@@ -20,7 +20,7 @@ const INVALID_JSON_ERROR = `${ALLOWLIST_FILE}: invalid JSON`;
 const NON_ARRAY_ERROR = `${ALLOWLIST_FILE}: must be a JSON array`;
 const DIFF_COVERAGE_SCOPE = 'diff-coverage';
 const TEST_MAPPING_SCOPE = 'test-mapping';
-const CATEGORY = 'manual-ops';
+const CATEGORY = 'entrypoint';
 
 function withRoot(fn) {
   const root = mkdtempSync(path.join(tmpdir(), 'allowlist-'));
@@ -142,7 +142,7 @@ test('parseAllowlist rejects unknown categories', () => {
     assert.equal(entries[0].category, 'covered-elsewhere');
     assert.equal(errors.length, 1);
     assert.match(errors[0], /entry 0 has invalid "category"/);
-    assert.ok(ALLOWLIST_CATEGORIES.includes('manual-ops'));
+    assert.ok(ALLOWLIST_CATEGORIES.includes('entrypoint'));
   });
 });
 
