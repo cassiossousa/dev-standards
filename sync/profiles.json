@@ -62,6 +62,7 @@
         { "from": "gates/check-regression-allowlist.spec.mjs", "to": "scripts/check-regression-allowlist.spec.mjs" },
         { "from": "gates/semver-lite.mjs", "to": "scripts/semver-lite.mjs" },
         { "from": "gates/semver-lite.spec.mjs", "to": "scripts/semver-lite.spec.mjs" },
+        { "from": "gates/repo-scan.mjs", "to": "scripts/repo-scan.mjs" },
         { "from": "gates/check-script-orchestration.mjs", "to": "scripts/check-script-orchestration.mjs" },
         { "from": "gates/check-script-orchestration.spec.mjs", "to": "scripts/check-script-orchestration.spec.mjs" },
         { "from": "gates/check-supply-chain.mjs", "to": "scripts/check-supply-chain.mjs" },

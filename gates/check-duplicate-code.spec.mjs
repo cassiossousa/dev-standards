@@ -51,7 +51,9 @@ test('scanPaths includes existing scan dirs and config files', () => {
     'apps/a/playwright.config.ts': 'x',
     'scripts/helper.mjs': 'x',
   });
-  const paths = scanPaths(root);
+  // Explicit dirs keep the spec independent of the repo's own
+  // standards.config.json gateConfig.
+  const paths = scanPaths(root, ['src', 'scripts', 'e2e']);
   assert.ok(paths.includes(path.join('scripts')));
   assert.ok(!paths.includes('apps/professional-portfolio/src'));
   assert.ok(paths.includes(path.join('apps', 'a', 'playwright.config.ts')));

@@ -20,7 +20,7 @@ jobs:
   verify:
     uses: $/.github/workflows/node-verify.yml
     with:
-      verify-command: npm test
+      verify-command: npm run verify-all
 
   secrets:
     uses: $/.github/workflows/secrets-scan.yml

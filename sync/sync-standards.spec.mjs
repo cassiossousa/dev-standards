@@ -57,6 +57,21 @@ function writeConfig(config) {
   writeConsumer('standards.config.json', JSON.stringify(config, null, 2));
 }
 
+// Two vendored gate files wired into a consumer config - shared setup for
+// the drift/orphan/prune specs.
+function seedTwoGateConsumer() {
+  writeStd('gates/check-foo.mjs', 'export const x = 1;\n');
+  writeStd('gates/check-bar.mjs', 'export const z = 3;\n');
+  writeConfig(
+    baseConfig({
+      files: [
+        { from: 'gates/check-foo.mjs', to: 'scripts/check-foo.mjs' },
+        { from: 'gates/check-bar.mjs', to: 'scripts/check-bar.mjs' },
+      ],
+    }),
+  );
+}
+
 beforeEach(() => {
   root = mkdtempSync(path.join(tmpdir(), 'sync-standards-'));
   mkdirSync(path.join(root, '.standards'), { recursive: true });
@@ -148,16 +163,7 @@ describe('apply + check', () => {
   });
 
   it('detects drifted, missing, and orphaned vendored files', () => {
-    writeStd('gates/check-foo.mjs', 'export const x = 1;\n');
-    writeStd('gates/check-bar.mjs', 'export const z = 3;\n');
-    writeConfig(
-      baseConfig({
-        files: [
-          { from: 'gates/check-foo.mjs', to: 'scripts/check-foo.mjs' },
-          { from: 'gates/check-bar.mjs', to: 'scripts/check-bar.mjs' },
-        ],
-      }),
-    );
+    seedTwoGateConsumer();
     apply(root);
     writeConsumer('scripts/check-foo.mjs', 'export const x = 999;\n');
     rmSync(path.join(root, 'scripts', 'check-bar.mjs'));
@@ -172,16 +178,7 @@ describe('apply + check', () => {
   });
 
   it('prunes orphans only with --prune', () => {
-    writeStd('gates/check-foo.mjs', 'export const x = 1;\n');
-    writeStd('gates/check-bar.mjs', 'export const z = 3;\n');
-    writeConfig(
-      baseConfig({
-        files: [
-          { from: 'gates/check-foo.mjs', to: 'scripts/check-foo.mjs' },
-          { from: 'gates/check-bar.mjs', to: 'scripts/check-bar.mjs' },
-        ],
-      }),
-    );
+    seedTwoGateConsumer();
     apply(root);
     writeConfig(baseConfig());
     apply(root);

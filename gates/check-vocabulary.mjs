@@ -1,9 +1,9 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
 import { gateConfig } from './gate-config.mjs';
+import { ROOT } from './check-gate-lib.mjs';
 import { createLogger } from './logger.mjs';
-import { resolveRootArg } from './repo-root.mjs';
 import {
   clusterKey,
   collectDeclarations,
@@ -28,7 +28,6 @@ import { walk } from './walk.mjs';
 // separate vocabularies in different packages do not collide.
 
 const log = createLogger('check-vocabulary');
-const ROOT = resolveRootArg();
 // standards.config.json -> gateConfig.vocabulary.scanRoots overrides the
 // monorepo default ('apps', 'packages').
 const SCAN_ROOTS = Array.isArray(gateConfig().vocabulary?.scanRoots)
@@ -52,6 +51,9 @@ const allKeyMaps = [];
 
 for (const scanRoot of SCAN_ROOTS) {
   const absRoot = path.join(ROOT, scanRoot);
+  // Missing scan roots mean the repo has no workspaces of that kind - skip
+  // rather than crash on layouts the gate was not pointed at.
+  if (!existsSync(absRoot)) continue;
   for (const file of walk(absRoot, isSourceFile)) {
     const relPath = path.relative(ROOT, file);
     const text = readFileSync(file, 'utf8');

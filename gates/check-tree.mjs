@@ -26,7 +26,7 @@
 // '**' matches zero or more whole segments.
 
 import { execFileSync } from 'node:child_process';
-import { readdirSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createLogger } from './logger.mjs';
@@ -124,6 +124,9 @@ export function checkWorkspace(rule, files) {
 
 export async function loadTreeRules(root) {
   const dir = path.join(root, RULES_DIR);
+  // No tree-rules directory means the repo declares no tree policy - the
+  // gate skips cleanly instead of crashing on consumer-only layouts.
+  if (!existsSync(dir)) return [];
   const names = readdirSync(dir)
     .filter((name) => name.endsWith('.mjs') && !name.endsWith('.spec.mjs'))
     .toSorted();

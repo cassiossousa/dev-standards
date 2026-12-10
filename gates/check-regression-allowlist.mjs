@@ -16,10 +16,17 @@
 //     gate already proves the surface in CI.
 //
 // Stale entries (path no longer exists) fail - delete them.
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { createLogger } from './logger.mjs';
 import { resolveRootArg } from './repo-root.mjs';
+import {
+  listFilesUnder,
+  normalizeRelPath,
+  packageScriptCommands,
+  readJsonSafe,
+  verifySuiteCommands,
+} from './repo-scan.mjs';
 import {
   ALLOWLIST_CATEGORIES,
   parseAllowlist,
@@ -45,10 +52,6 @@ const ENTRYPOINT_BASENAMES = new Set([
 const OPS_DIRS = new Set(['scripts', 'tools', 'ops', 'bin']);
 const OPS_EXT = /\.(?:[cm]?js|ts|py|sh|ps1)$/i;
 
-function normalize(p) {
-  return p.replace(/\\/g, '/').replace(/^\.\//, '');
-}
-
 function isDirEntry(p) {
   return p.endsWith('/');
 }
@@ -61,42 +64,11 @@ function existsInTree(p) {
   return existsSync(absFor(p));
 }
 
-function readJsonSafe(rel) {
-  try {
-    return JSON.parse(readFileSync(path.join(ROOT, rel), 'utf8'));
-  } catch {
-    return null;
-  }
-}
-
-function listFilesUnder(relDir) {
-  const out = [];
-  const walk = (dir) => {
-    let entries;
-    try {
-      entries = readdirSync(dir, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    for (const ent of entries) {
-      const abs = path.join(dir, ent.name);
-      const rel = normalize(path.relative(ROOT, abs));
-      if (ent.isDirectory()) {
-        if (!isExemptPath(`${rel}/`)) walk(abs);
-      } else {
-        out.push(rel);
-      }
-    }
-  };
-  walk(absFor(relDir));
-  return out;
-}
-
 // Resolve the concrete repo-relative files an entry claims.
 function entryFiles(p) {
-  const norm = normalize(p);
+  const norm = normalizeRelPath(p);
   if (!isDirEntry(norm)) return existsInTree(norm) ? [norm] : [];
-  return listFilesUnder(norm).filter(
+  return listFilesUnder(ROOT, norm).filter(
     (rel) => !isExemptPath(rel) && !isTestFilePath(rel),
   );
 }
@@ -113,32 +85,12 @@ function proofCoveredElsewhere(root, entry, coveredSet) {
   return null;
 }
 
-function packageJsonScripts(root) {
-  const pkg = readJsonSafe('package.json');
-  return pkg && typeof pkg.scripts === 'object' ? pkg.scripts : {};
-}
-
-function verifySuiteSteps(root) {
-  const cfg = readJsonSafe('standards.config.json');
-  const suites = cfg?.gateConfig?.verify?.suites ?? cfg?.verify?.suites;
-  const steps = [];
-  const collect = (node) => {
-    if (typeof node === 'string') steps.push(node);
-    else if (Array.isArray(node)) node.forEach(collect);
-    else if (node && typeof node === 'object') {
-      for (const v of Object.values(node)) collect(v);
-    }
-  };
-  collect(suites);
-  return steps;
-}
-
 // Entrypoints sit directly under a src/ root: src/main.tsx or
 // apps/<app>/src/main.tsx - never deep in feature code.
 const ENTRYPOINT_AT_SRC_ROOT = /^(?:src\/[^/]+|apps\/[^/]+\/src\/[^/]+)\.[cm]?[jt]sx?$/;
 
 function proofEntrypoint(root, entry) {
-  const p = normalize(entry.path);
+  const p = normalizeRelPath(entry.path);
   if (isDirEntry(p)) return 'entrypoint entries must name a file, not a directory';
   const abs = absFor(p);
   if (!existsSync(abs)) return null; // staleness handled by caller
@@ -152,7 +104,7 @@ function proofEntrypoint(root, entry) {
   // Owning proof: referenced by index.html (src-relative specifier) or a
   // package.json entry field.
   const srcRelative = p.replace(/^apps\/[^/]+\//, '');
-  const htmlFiles = listFilesUnder('').filter((rel) =>
+  const htmlFiles = listFilesUnder(ROOT, '').filter((rel) =>
     /(^|\/)index\.html$/.test(rel),
   );
   const referenced = htmlFiles.some((rel) => {
@@ -163,7 +115,7 @@ function proofEntrypoint(root, entry) {
       return false;
     }
   });
-  const pkg = readJsonSafe('package.json');
+  const pkg = readJsonSafe(ROOT, 'package.json');
   const pkgRef = ['main', 'module', 'browser']
     .map((k) => pkg?.[k])
     .some((v) => typeof v === 'string' && (v.includes(p) || v.includes(srcRelative)));
@@ -174,7 +126,7 @@ function proofEntrypoint(root, entry) {
 }
 
 function proofManualOps(root, entry) {
-  const p = normalize(entry.path);
+  const p = normalizeRelPath(entry.path);
   if (isDirEntry(p)) return 'manual-ops entries must name a file';
   const segments = p.split('/');
   const inOpsDir = segments.some((s) => OPS_DIRS.has(s));
@@ -191,8 +143,8 @@ function proofManualOps(root, entry) {
   }
   const hasShebang = head.startsWith('#!');
   const base = path.basename(p);
-  const inScripts = Object.values(packageJsonScripts(root)).some(
-    (cmd) => typeof cmd === 'string' && cmd.includes(base),
+  const inScripts = packageScriptCommands(ROOT).some((cmd) =>
+    cmd.includes(base),
   );
   if (!hasShebang && !inScripts) {
     return `${p} has no shebang and no package.json script invokes it`;
@@ -201,7 +153,7 @@ function proofManualOps(root, entry) {
 }
 
 function proofTypesOnly(root, entry) {
-  const p = normalize(entry.path);
+  const p = normalizeRelPath(entry.path);
   if (isDirEntry(p)) return 'types-only entries must name a file';
   const abs = absFor(p);
   if (!existsSync(abs)) return null;
@@ -215,12 +167,12 @@ function proofTypesOnly(root, entry) {
 }
 
 function proofVerifyStep(root, entry) {
-  const p = normalize(entry.path);
+  const p = normalizeRelPath(entry.path);
   const base = path.basename(p);
   const haystacks = [
-    ...Object.values(packageJsonScripts(root)),
-    ...verifySuiteSteps(root),
-  ].filter((s) => typeof s === 'string');
+    ...packageScriptCommands(ROOT),
+    ...verifySuiteCommands(ROOT),
+  ];
   const hit = haystacks.some(
     (cmd) => cmd.includes(p) || cmd.includes(base),
   );
@@ -273,7 +225,7 @@ if (needsCoverage) {
 const stale = [];
 const seen = new Set();
 for (const entry of entries) {
-  const norm = normalize(entry.path);
+  const norm = normalizeRelPath(entry.path);
   const key = `${entry.scope ?? '*'}|${norm}`;
   if (seen.has(key)) {
     violations.push(`duplicate entry: ${norm}`);

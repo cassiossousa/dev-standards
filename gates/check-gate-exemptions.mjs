@@ -23,9 +23,13 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { gateConfig } from './gate-config.mjs';
 import { createLogger } from './logger.mjs';
-import { packageManifestPaths } from './package-manifest-paths.mjs';
 import { resolveRootArg } from './repo-root.mjs';
 import { isExemptPath, isTargetFileCore } from './new-code/targets.mjs';
+import {
+  normalizeRelPath,
+  owningCommands,
+  readJsonSafe,
+} from './repo-scan.mjs';
 
 const log = createLogger('check-gate-exemptions');
 const ROOT = resolveRootArg();
@@ -66,7 +70,7 @@ function walkFiles() {
     }
     for (const ent of entries) {
       const abs = path.join(dir, ent.name);
-      const rel = normalize(path.relative(ROOT, abs));
+      const rel = normalizeRelPath(path.relative(ROOT, abs));
       if (ent.isDirectory()) {
         // Only hard skip-dirs are pruned - consumer-declared exemptSegments
         // must NOT hide files from this walk, or the gate could not see the
@@ -84,7 +88,7 @@ function walkFiles() {
   // Root-level files (configs consumers exempt wholesale).
   try {
     for (const ent of readdirSafe(ROOT)) {
-      if (ent.isFile()) out.push(normalize(ent.name));
+      if (ent.isFile()) out.push(normalizeRelPath(ent.name));
     }
   } catch {
     // root unreadable - tops already covered
@@ -96,56 +100,12 @@ function readdirSafe(dir) {
   return readdirSync(dir, { withFileTypes: true });
 }
 
-function normalize(p) {
-  return p.replace(/\\/g, '/');
-}
-
-function readJsonSafe(rel) {
-  try {
-    return JSON.parse(readFileSync(path.join(ROOT, rel), 'utf8'));
-  } catch {
-    return null;
-  }
-}
-
 // ------------------------------------------------------- shared lookups
 
 let FILES = null;
 function allFiles() {
   if (FILES === null) FILES = walkFiles().toSorted();
   return FILES;
-}
-
-function packageScriptCommands() {
-  const commands = [];
-  for (const manifestPath of packageManifestPaths(ROOT)) {
-    const manifest = readJsonSafe(
-      normalize(path.relative(ROOT, manifestPath)),
-    );
-    for (const cmd of Object.values(manifest?.scripts ?? {})) {
-      if (typeof cmd === 'string') commands.push(cmd);
-    }
-  }
-  return commands;
-}
-
-function verifySuiteCommands() {
-  const cfg = readJsonSafe('standards.config.json');
-  const suites = cfg?.gateConfig?.verify?.suites ?? cfg?.verify?.suites;
-  const out = [];
-  const collect = (node) => {
-    if (typeof node === 'string') out.push(node);
-    else if (Array.isArray(node)) node.forEach(collect);
-    else if (node && typeof node === 'object') {
-      for (const v of Object.values(node)) collect(v);
-    }
-  };
-  collect(suites);
-  return out;
-}
-
-function owningCommands() {
-  return [...packageScriptCommands(), ...verifySuiteCommands()];
 }
 
 function hasGeneratedMarker(rel) {
@@ -205,7 +165,7 @@ function proofInfrastructureScript(basename) {
   if (files.length === 0) return 'no script file with this basename exists';
   const unowned = files.filter(
     (rel) =>
-      !owningCommands().some(
+      !owningCommands(ROOT).some(
         (cmd) => cmd.includes(rel) || cmd.includes(basename),
       ),
   );
@@ -216,14 +176,14 @@ function proofInfrastructureScript(basename) {
 }
 
 function proofSingleProcessGate(relPath) {
-  const p = normalize(relPath);
+  const p = normalizeRelPath(relPath);
   const abs = path.join(ROOT, p);
   if (!existsSync(abs)) return 'file does not exist (stale)';
   if (!SCRIPT_SURFACE.test(p) || !p.endsWith('.mjs')) {
     return 'must be a .mjs file under scripts/ or orchestrators/';
   }
   if (
-    !owningCommands().some(
+    !owningCommands(ROOT).some(
       (cmd) => cmd.includes(p) || cmd.includes(path.posix.basename(p)),
     )
   ) {

@@ -118,7 +118,7 @@ jobs:
     # Bump the SHA and the trailing version comment together on releases.
     uses: cassiossousa/dev-standards/.github/workflows/node-verify.yml@<sha> # vX.Y.Z
     with:
-      verify-command: npm run verify
+      verify-command: npm run verify-all
   secrets:
     uses: cassiossousa/dev-standards/.github/workflows/secrets-scan.yml@<sha> # vX.Y.Z
   workflows:

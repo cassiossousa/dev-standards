@@ -40,52 +40,36 @@ const docFiles = ['*.{json,jsonc,html,md,mdx,yml,yaml}'];
 const lintable = (files) =>
   files.filter((file) => !IGNORED.some((p) => file.includes(p)));
 
+// One chunked command list per file group: `makers` are command templates
+// receiving a space-joined chunk of lintable files.
+const commandsFor = (files, makers) => {
+  const targets = lintable(files);
+  if (targets.length === 0) return [];
+  return makers.flatMap((make) =>
+    chunkFiles(targets).map((chunk) => make(chunk.join(' '))),
+  );
+};
+
 export default {
-  [codeFiles[0]]: (files) => {
-    const targets = lintable(files);
-    if (targets.length === 0) return [];
-    return [
-      ...chunkFiles(targets).map(
-        (chunk) =>
-          `oxlint --fix --deny-warnings -D correctness -D suspicious ${chunk.join(' ')}`,
-      ),
+  [codeFiles[0]]: (files) =>
+    commandsFor(files, [
       // Typed ESLint (strictTypeChecked) is too slow for pre-commit - it
       // stays in the repo's typed-lint gate / CI. Pre-commit keeps only
       // fast tools (hooks-autofix, CI-enforces model).
-      ...chunkFiles(targets).map(
-        (chunk) => `biome check --write ${chunk.join(' ')}`,
-      ),
-      ...chunkFiles(targets).map(
-        (chunk) => `prettier --write ${chunk.join(' ')}`,
-      ),
-      ...chunkFiles(targets).map((chunk) => `secretlint ${chunk.join(' ')}`),
-    ];
-  },
-  [styleFiles[0]]: (files) => {
-    const targets = lintable(files);
-    if (targets.length === 0) return [];
-    return [
-      ...chunkFiles(targets).map(
-        (chunk) => `biome check --write ${chunk.join(' ')}`,
-      ),
-      ...chunkFiles(targets).map(
-        (chunk) => `prettier --write ${chunk.join(' ')}`,
-      ),
-    ];
-  },
-  [docFiles[0]]: (files) => {
-    const targets = lintable(files);
-    if (targets.length === 0) return [];
-    return [
-      ...chunkFiles(targets).map(
-        (chunk) => `prettier --write ${chunk.join(' ')}`,
-      ),
-      ...chunkFiles(targets).map((chunk) => `secretlint ${chunk.join(' ')}`),
-    ];
-  },
-  '*.env*': (files) => {
-    const targets = lintable(files);
-    if (targets.length === 0) return [];
-    return chunkFiles(targets).map((chunk) => `secretlint ${chunk.join(' ')}`);
-  },
+      (chunk) => `oxlint --fix --deny-warnings -D correctness -D suspicious ${chunk}`,
+      (chunk) => `biome check --write ${chunk}`,
+      (chunk) => `prettier --write ${chunk}`,
+      (chunk) => `secretlint ${chunk}`,
+    ]),
+  [styleFiles[0]]: (files) =>
+    commandsFor(files, [
+      (chunk) => `biome check --write ${chunk}`,
+      (chunk) => `prettier --write ${chunk}`,
+    ]),
+  [docFiles[0]]: (files) =>
+    commandsFor(files, [
+      (chunk) => `prettier --write ${chunk}`,
+      (chunk) => `secretlint ${chunk}`,
+    ]),
+  '*.env*': (files) => commandsFor(files, [(chunk) => `secretlint ${chunk}`]),
 };
