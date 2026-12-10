@@ -16,7 +16,7 @@
           "build",
           "check-dependency-versions",
           "check-gate-exemptions",
-          "check-regression-allowlist"
+          "confirm-allowlist"
         ],
         "push": ["lint", "typecheck", "test"],
         "agent": ["lint", "typecheck"]

@@ -7,13 +7,6 @@
 //     file is itself a spec with a real assertion.
 //   entrypoint        - app bootstrap file (main/index/entry basename at a
 //     src root) referenced by index.html or a package.json entry field.
-//   manual-ops        - executable tool under scripts//tools//ops/ with a
-//     shebang or a package.json script that invokes it.
-//   types-only        - pure type module / re-export barrel / .d.ts per
-//     the TS AST helpers.
-//   verify-step       - path or basename is referenced by a package.json
-//     script or standards.config.json verify.suites step, i.e. an owning
-//     gate already proves the surface in CI.
 //
 // Stale entries (path no longer exists) fail - delete them.
 import { existsSync, readFileSync } from 'node:fs';
@@ -23,25 +16,17 @@ import { ALLOWLIST_CATEGORIES, parseAllowlist } from './new-code/allowlist.mjs';
 import { createAssertionChecker } from './new-code/evaluate.mjs';
 import { allSpecFiles, importCoveredFiles } from './new-code/imports.mjs';
 import { isExemptPath, isTestFilePath } from './new-code/targets.mjs';
-import {
-  isPureReexportBarrel,
-  isPureTypeModule,
-} from './new-code/ts-ast-helpers.mjs';
 import { resolveRootArg } from './repo-root.mjs';
 import {
   listFilesUnder,
   normalizeRelPath,
-  packageScriptCommands,
   readJsonSafe,
-  verifySuiteCommands,
 } from './repo-scan.mjs';
 
-const log = createLogger('check-regression-allowlist');
+const log = createLogger('confirm-allowlist');
 const ROOT = resolveRootArg();
 const ALLOWLIST_NAME = '.regression-gate-allowlist.json';
 const ENTRYPOINT_BASENAMES = new Set(['main', 'index', 'entry', 'bootstrap']);
-const OPS_DIRS = new Set(['scripts', 'tools', 'ops', 'bin']);
-const OPS_EXT = /\.(?:[cm]?js|ts|py|sh|ps1)$/i;
 
 function isDirEntry(p) {
   return p.endsWith('/');
@@ -121,75 +106,17 @@ function proofEntrypoint(root, entry) {
   return null;
 }
 
-function proofManualOps(root, entry) {
-  const p = normalizeRelPath(entry.path);
-  if (isDirEntry(p)) return 'manual-ops entries must name a file';
-  const segments = p.split('/');
-  const inOpsDir = segments.some((s) => OPS_DIRS.has(s));
-  if (!inOpsDir || !OPS_EXT.test(p)) {
-    return `${p} is not an executable under scripts//tools//ops//bin/`;
-  }
-  const abs = absFor(p);
-  if (!existsSync(abs)) return null;
-  let head = '';
-  try {
-    head = readFileSync(abs, 'utf8').slice(0, 256);
-  } catch {
-    return `${p} is not readable`;
-  }
-  const hasShebang = head.startsWith('#!');
-  const base = path.basename(p);
-  const inScripts = packageScriptCommands(ROOT).some((cmd) =>
-    cmd.includes(base),
-  );
-  if (!hasShebang && !inScripts) {
-    return `${p} has no shebang and no package.json script invokes it`;
-  }
-  return null;
-}
-
-function proofTypesOnly(root, entry) {
-  const p = normalizeRelPath(entry.path);
-  if (isDirEntry(p)) return 'types-only entries must name a file';
-  const abs = absFor(p);
-  if (!existsSync(abs)) return null;
-  if (p.endsWith('.d.ts')) return null;
-  try {
-    if (isPureTypeModule(abs) || isPureReexportBarrel(abs)) return null;
-  } catch {
-    // fall through to failure
-  }
-  return `${p} is not a pure type module or re-export barrel`;
-}
-
-function proofVerifyStep(root, entry) {
-  const p = normalizeRelPath(entry.path);
-  const base = path.basename(p);
-  const haystacks = [
-    ...packageScriptCommands(ROOT),
-    ...verifySuiteCommands(ROOT),
-  ];
-  const hit = haystacks.some((cmd) => cmd.includes(p) || cmd.includes(base));
-  if (!hit) {
-    return `${p} is not referenced by any package.json script or verify.suites step`;
-  }
-  return null;
-}
-
 const PROOFS = {
   'covered-elsewhere': (root, entry, ctx) =>
     proofCoveredElsewhere(root, entry, ctx.covered),
   entrypoint: (root, entry) => proofEntrypoint(root, entry),
-  'manual-ops': (root, entry) => proofManualOps(root, entry),
-  'types-only': (root, entry) => proofTypesOnly(root, entry),
-  'verify-step': (root, entry) => proofVerifyStep(root, entry),
 };
 
 // -----------------------------------------------------------------------
 
 const allowlistPath = path.join(ROOT, ALLOWLIST_NAME);
 if (!existsSync(allowlistPath)) {
-  log.info('check-regression-allowlist: no allowlist file - nothing to prove');
+  log.info('confirm-allowlist: no allowlist file - nothing to prove');
   process.exit(0);
 }
 
@@ -201,7 +128,7 @@ if (errors.length > 0) {
   process.exit(1);
 }
 if (entries.length === 0) {
-  log.info('check-regression-allowlist: empty allowlist - clean');
+  log.info('confirm-allowlist: empty allowlist - clean');
   process.exit(0);
 }
 
@@ -254,5 +181,5 @@ if (violations.length > 0) {
 }
 if (stale.length > 0 || violations.length > 0) process.exit(1);
 log.info(
-  `check-regression-allowlist: ${entries.length} entr${entries.length === 1 ? 'y' : 'ies'} proven`,
+  `confirm-allowlist: ${entries.length} entr${entries.length === 1 ? 'y' : 'ies'} proven`,
 );

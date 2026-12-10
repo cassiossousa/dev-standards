@@ -4,16 +4,11 @@ import path from 'node:path';
 
 const ALLOWLIST_NAME = '.regression-gate-allowlist.json';
 const ALLOWLIST_SCOPES = ['diff-coverage', 'test-mapping'];
-// Machine-checkable exemption classes. check-regression-allowlist.mjs is the
+// Machine-checkable exemption classes. confirm-allowlist.mjs is the
 // single deterministic gate that proves every entry's category - entries
-// never carry per-file proofs.
-export const ALLOWLIST_CATEGORIES = [
-  'covered-elsewhere',
-  'entrypoint',
-  'manual-ops',
-  'types-only',
-  'verify-step',
-];
+// never carry per-file proofs. Only categories with real allowlist items
+// are declared - add one back together with its proof when needed.
+export const ALLOWLIST_CATEGORIES = ['covered-elsewhere', 'entrypoint'];
 
 export function allowlistMatches(target, entryPath) {
   return (

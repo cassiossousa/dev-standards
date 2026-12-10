@@ -8,7 +8,7 @@ import test from 'node:test';
 import { runRepoScript } from './spec-helpers.mjs';
 
 const PROOF_GATES = [
-  'scripts/check-regression-allowlist.mjs',
+  'scripts/confirm-allowlist.mjs',
   'scripts/check-gate-exemptions.mjs',
   'scripts/check-dependency-versions.mjs',
 ];

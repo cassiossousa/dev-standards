@@ -24,7 +24,7 @@
           "check-environment-variables",
           "check-gate-exemptions",
           "check-new-code-tests",
-          "check-regression-allowlist",
+          "confirm-allowlist",
           "check-script-orchestration",
           "check-supply-chain",
           "check-tree",
@@ -37,7 +37,7 @@
           "check-data-literals",
           "check-gate-exemptions",
           "check-prettier",
-          "check-regression-allowlist",
+          "confirm-allowlist",
           "check-script-orchestration",
           "check-supply-chain"
         ],
@@ -45,7 +45,7 @@
           "check-ascii",
           "check-data-literals",
           "check-gate-exemptions",
-          "check-regression-allowlist"
+          "confirm-allowlist"
         ]
       }
     }
