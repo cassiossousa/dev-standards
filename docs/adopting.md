@@ -94,14 +94,14 @@ category — a `reason` string is documentation, never proof:
 - Other `gateConfig` exemption keys (`newCodeTests.exemptSegments`,
   `newCodeTests.infrastructureScripts`,
   `scriptOrchestration.singleProcessGates`, `duplicateCode.ignore`,
-  `lintStaged.ignore`, `dataLiterals.exemptFragments`) are proven by
-  `check-gate-exemptions.mjs` — each entry must match real paths and must
-  not hide test-required targets or hand-written source.
+  `lintStaged.ignore`, `dataLiterals.exemptFragments`) are proven by the
+  same `confirm-allowlist.mjs` run (via `gate-exemptions.mjs`) — each
+  entry must match real paths and must not hide test-required targets or
+  hand-written source.
 
-Wire `confirm-allowlist` and `check-gate-exemptions` into
-`gateConfig.verify.suites` (they are cheap, filesystem-only checks) — run
-them after coverage/test steps so `covered-elsewhere` proofs see the full
-spec tree.
+Wire `confirm-allowlist` into `gateConfig.verify.suites` (it is a cheap,
+filesystem-only check) — run it after coverage/test steps so
+`covered-elsewhere` proofs see the full spec tree.
 
 ## 5. Wire CI to the reusable workflows
 

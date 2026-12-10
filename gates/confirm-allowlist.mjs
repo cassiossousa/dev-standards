@@ -1,16 +1,21 @@
-// The single deterministic gate for the .regression-gate-allowlist.json
-// category: every entry must mechanically prove its declared `category`.
-// Free-text `reason` is documentation for humans - never proof.
+// The single deterministic gate for every declared exemption. Two stores,
+// one proof contract - a `reason` string is documentation for humans,
+// never proof:
 //
-// Category proofs (all deterministic, filesystem + TS AST only):
-//   covered-elsewhere - an asserting spec import-reaches the file, or the
-//     file is itself a spec with a real assertion.
-//   entrypoint        - app bootstrap file (main/index/entry basename at a
-//     src root) referenced by index.html or a package.json entry field.
+//   .regression-gate-allowlist.json - every entry must mechanically prove
+//     its declared `category`:
+//       covered-elsewhere - an asserting spec import-reaches the file, or
+//         the file is itself a spec with a real assertion.
+//       entrypoint        - app bootstrap file (main/index/entry basename
+//         at a src root) referenced by index.html or a package.json
+//         entry field.
+//   standards.config.json gateConfig - every exemption key is proven by
+//     proveGateConfigExemptions (gate-exemptions.mjs).
 //
-// Stale entries (path no longer exists) fail - delete them.
+// Stale entries/exemptions (path no longer exists) fail - delete them.
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { proveGateConfigExemptions } from './gate-exemptions.mjs';
 import { createLogger } from './logger.mjs';
 import { ALLOWLIST_CATEGORIES, parseAllowlist } from './new-code/allowlist.mjs';
 import { createAssertionChecker } from './new-code/evaluate.mjs';
@@ -115,71 +120,82 @@ const PROOFS = {
 // -----------------------------------------------------------------------
 
 const allowlistPath = path.join(ROOT, ALLOWLIST_NAME);
-if (!existsSync(allowlistPath)) {
-  log.info('confirm-allowlist: no allowlist file - nothing to prove');
-  process.exit(0);
-}
-
-const { entries, errors } = parseAllowlist(ROOT, allowlistPath);
-const violations = [...errors];
-if (errors.length > 0) {
-  log.error(`${ALLOWLIST_NAME} is malformed:`);
-  for (const e of errors) log.error(`  ${e}`);
-  process.exit(1);
-}
-if (entries.length === 0) {
-  log.info('confirm-allowlist: empty allowlist - clean');
-  process.exit(0);
-}
-
-const ctx = {
-  hasAssertion: createAssertionChecker(ROOT),
-  covered: null,
-};
-// Lazily compute the import-covered set only when a covered-elsewhere
-// entry exists - the walk is the expensive part of this gate.
-const needsCoverage = entries.some((e) => e.category === 'covered-elsewhere');
-if (needsCoverage) {
-  ctx.covered = importCoveredFiles(ROOT, allSpecFiles(ROOT), ctx.hasAssertion);
-}
-
+const violations = [];
 const stale = [];
-const seen = new Set();
-for (const entry of entries) {
-  const norm = normalizeRelPath(entry.path);
-  const key = `${entry.scope ?? '*'}|${norm}`;
-  if (seen.has(key)) {
-    violations.push(`duplicate entry: ${norm}`);
-    continue;
+let entryCount = 0;
+
+if (!existsSync(allowlistPath)) {
+  log.info('confirm-allowlist: no allowlist file');
+} else {
+  const parsed = parseAllowlist(ROOT, allowlistPath);
+  violations.push(...parsed.errors);
+  if (parsed.errors.length === 0) {
+    const { entries } = parsed;
+    entryCount = entries.length;
+    if (entries.length === 0) {
+      log.info('confirm-allowlist: empty allowlist');
+    } else {
+      const ctx = {
+        hasAssertion: createAssertionChecker(ROOT),
+        covered: null,
+      };
+      // Lazily compute the import-covered set only when a covered-elsewhere
+      // entry exists - the walk is the expensive part of this gate.
+      const needsCoverage = entries.some(
+        (e) => e.category === 'covered-elsewhere',
+      );
+      if (needsCoverage) {
+        ctx.covered = importCoveredFiles(
+          ROOT,
+          allSpecFiles(ROOT),
+          ctx.hasAssertion,
+        );
+      }
+
+      const seen = new Set();
+      for (const entry of entries) {
+        const norm = normalizeRelPath(entry.path);
+        const key = `${entry.scope ?? '*'}|${norm}`;
+        if (seen.has(key)) {
+          violations.push(`duplicate entry: ${norm}`);
+          continue;
+        }
+        seen.add(key);
+        if (!existsInTree(norm)) {
+          stale.push(norm);
+          continue;
+        }
+        if (!ALLOWLIST_CATEGORIES.includes(entry.category)) {
+          violations.push(`${norm}: unknown category "${entry.category}"`);
+          continue;
+        }
+        // Stale-but-existing check for file entries is covered above;
+        // directory entries that match no files are also stale.
+        const files = entryFiles(norm);
+        if (files.length === 0 && !isTestFilePath(norm)) {
+          stale.push(norm);
+          continue;
+        }
+        const fail = PROOFS[entry.category](ROOT, entry, ctx);
+        if (fail !== null)
+          violations.push(`${norm} [${entry.category}]: ${fail}`);
+      }
+    }
   }
-  seen.add(key);
-  if (!existsInTree(norm)) {
-    stale.push(norm);
-    continue;
-  }
-  if (!ALLOWLIST_CATEGORIES.includes(entry.category)) {
-    violations.push(`${norm}: unknown category "${entry.category}"`);
-    continue;
-  }
-  // Stale-but-existing check for file entries is covered above; directory
-  // entries that match no files are also stale.
-  const files = entryFiles(norm);
-  if (files.length === 0 && !isTestFilePath(norm)) {
-    stale.push(norm);
-    continue;
-  }
-  const fail = PROOFS[entry.category](ROOT, entry, ctx);
-  if (fail !== null) violations.push(`${norm} [${entry.category}]: ${fail}`);
 }
+
+// gateConfig exemptions are proven unconditionally - they do not depend on
+// the allowlist file existing.
+violations.push(...proveGateConfigExemptions(ROOT));
 
 for (const s of stale) {
   log.error(`Stale allowlist entry (delete it): ${s}`);
 }
 if (violations.length > 0) {
-  log.error('Allowlist entries failed their category proof:');
+  log.error('Exemptions failed their deterministic proof:');
   for (const v of violations) log.error(`  ${v}`);
 }
 if (stale.length > 0 || violations.length > 0) process.exit(1);
 log.info(
-  `confirm-allowlist: ${entries.length} entr${entries.length === 1 ? 'y' : 'ies'} proven`,
+  `confirm-allowlist: ${entryCount} allowlist entr${entryCount === 1 ? 'y' : 'ies'} + gateConfig exemptions proven`,
 );

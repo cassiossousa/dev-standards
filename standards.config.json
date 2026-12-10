@@ -22,7 +22,6 @@
           "check-diff-size",
           "check-duplicate-code",
           "check-environment-variables",
-          "check-gate-exemptions",
           "check-new-code-tests",
           "confirm-allowlist",
           "check-script-orchestration",
@@ -35,18 +34,12 @@
           "test",
           "check-ascii",
           "check-data-literals",
-          "check-gate-exemptions",
           "check-prettier",
           "confirm-allowlist",
           "check-script-orchestration",
           "check-supply-chain"
         ],
-        "agent": [
-          "check-ascii",
-          "check-data-literals",
-          "check-gate-exemptions",
-          "confirm-allowlist"
-        ]
+        "agent": ["check-ascii", "check-data-literals", "confirm-allowlist"]
       }
     }
   }

@@ -1,6 +1,7 @@
-// The single deterministic gate for the standards.config.json
-// `gateConfig` exemption category. Every exemption-bearing key gets one
-// mechanical proof - no free-text reasons, no trust-me entries:
+// Library proofs for the standards.config.json `gateConfig` exemption
+// category, consumed by confirm-allowlist.mjs - the single gate consumers
+// wire into verify suites. Every exemption-bearing key gets one mechanical
+// proof - no free-text reasons, no trust-me entries:
 //
 //   newCodeTests.exemptSegments        - segment occurs in real paths and
 //     hides no file that isTargetFile would require a test for.
@@ -22,13 +23,11 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { gateConfig } from './gate-config.mjs';
-import { createLogger } from './logger.mjs';
 import { isExemptPath, isTargetFileCore } from './new-code/targets.mjs';
-import { resolveRootArg } from './repo-root.mjs';
 import { normalizeRelPath, owningCommands } from './repo-scan.mjs';
 
-const log = createLogger('check-gate-exemptions');
-const ROOT = resolveRootArg();
+// Set per proveGateConfigExemptions() call; proofs never run standalone.
+let ROOT = process.cwd();
 
 const SKIP_DIRS = new Set([
   'node_modules',
@@ -284,38 +283,45 @@ function proofDataLiteralFragment(fragment) {
 
 // ------------------------------------------------------------------ run
 
-const cfg = gateConfig();
-checkArray(
-  'newCodeTests.exemptSegments',
-  cfg.newCodeTests?.exemptSegments,
-  proofExemptSegments,
-);
-checkArray(
-  'newCodeTests.infrastructureScripts',
-  cfg.newCodeTests?.infrastructureScripts,
-  proofInfrastructureScript,
-);
-checkArray(
-  'scriptOrchestration.singleProcessGates',
-  cfg.scriptOrchestration?.singleProcessGates,
-  proofSingleProcessGate,
-);
-checkArray(
-  'duplicateCode.ignore',
-  cfg.duplicateCode?.ignore,
-  proofDuplicateIgnore,
-);
-checkArray('lintStaged.ignore', cfg.lintStaged?.ignore, proofLintStagedIgnore);
-checkArray(
-  'dataLiterals.exemptFragments',
-  cfg.dataLiterals?.exemptFragments,
-  proofDataLiteralFragment,
-);
-proofDependencyAllowlist(cfg.dependencyVersions?.allowlist);
+// Returns one violation string per gateConfig exemption that fails its
+// deterministic proof ([] when clean). Called by confirm-allowlist.mjs.
+export function proveGateConfigExemptions(root) {
+  ROOT = root;
+  FILES = null;
+  violations.length = 0;
 
-if (violations.length > 0) {
-  log.error('gateConfig exemptions failed their deterministic proof:');
-  for (const v of violations) log.error(`  ${v}`);
-  process.exit(1);
+  const cfg = gateConfig(root);
+  checkArray(
+    'newCodeTests.exemptSegments',
+    cfg.newCodeTests?.exemptSegments,
+    proofExemptSegments,
+  );
+  checkArray(
+    'newCodeTests.infrastructureScripts',
+    cfg.newCodeTests?.infrastructureScripts,
+    proofInfrastructureScript,
+  );
+  checkArray(
+    'scriptOrchestration.singleProcessGates',
+    cfg.scriptOrchestration?.singleProcessGates,
+    proofSingleProcessGate,
+  );
+  checkArray(
+    'duplicateCode.ignore',
+    cfg.duplicateCode?.ignore,
+    proofDuplicateIgnore,
+  );
+  checkArray(
+    'lintStaged.ignore',
+    cfg.lintStaged?.ignore,
+    proofLintStagedIgnore,
+  );
+  checkArray(
+    'dataLiterals.exemptFragments',
+    cfg.dataLiterals?.exemptFragments,
+    proofDataLiteralFragment,
+  );
+  proofDependencyAllowlist(cfg.dependencyVersions?.allowlist);
+
+  return violations;
 }
-log.info('check-gate-exemptions: all gateConfig exemptions proven');
