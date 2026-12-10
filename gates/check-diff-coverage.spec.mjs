@@ -1,237 +1,313 @@
+// Unit tests for check-diff-coverage.mjs evaluation and
+// diff-coverage-data.mjs summary extraction - run with
+// `node --test gates/check-diff-coverage.spec.mjs`.
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { pathToFileURL } from 'node:url';
 import {
-  allowlistedNoData,
+  buildBaseline,
   evaluate,
-  parseDiffLines,
+  loadBaseline,
 } from './check-diff-coverage.mjs';
 import {
-  istanbulCoverage,
-  v8CoverageIndex,
-  v8FileHits,
+  istanbulSummaries,
+  summarizeHits,
+  v8Summaries,
 } from './diff-coverage-data.mjs';
-import { runScriptsCoverage } from './run-scripts-coverage.mjs';
-import { makeTmpRoot, runRepoScript, writeTree } from './spec-helpers.mjs';
+import { coverageJson, istanbulEntry } from './diff-coverage-fixtures.mjs';
+import { makeTmpRoot, writeTree } from './spec-helpers.mjs';
 
 const A_TS = 'apps/demo/src/a.ts';
 const GATE_MJS = 'scripts/gate.mjs';
-const TEST_UTILS_PATH = 'apps/job-tracker/src/test/TestUtils.tsx';
 
-const hitSets = (exec, covered) => ({
-  exec: new Set(exec),
-  covered: new Set(covered),
+const summary = (lines, branches = null) => ({
+  lines: { covered: lines[0], total: lines[1] },
+  branches:
+    branches === null ? null : { covered: branches[0], total: branches[1] },
 });
 
-const DIFF =
-  `+++ b/${A_TS}\n` +
-  '@@ -10,0 +11,3 @@\n' +
-  '+x = 1\n' +
-  '+y = 2\n' +
-  '+z = 3\n' +
-  `+++ b/${GATE_MJS}\n` +
-  '@@ -4,1 +4,2 @@\n' +
-  '-old\n' +
-  '+new1\n' +
-  '+new2\n';
-
-test('parseDiffLines maps hunks to new-side line numbers', () => {
-  const changed = parseDiffLines(DIFF);
-  assert.deepEqual([...changed.get(A_TS)], [11, 12, 13]);
-  assert.deepEqual([...changed.get(GATE_MJS)], [4, 5]);
-});
-
-test('evaluate counts covered executable lines and reports misses', () => {
-  const root = makeTmpRoot('dcov-eval-', {});
-  const changed = new Map([
-    [A_TS, new Set([1, 2, 3])],
-    [GATE_MJS, new Set([7])],
-    ['apps/demo/src/types.ts', new Set([1])],
-  ]);
-  const result = evaluate({
-    changed,
-    root,
-    istanbul: new Map([[A_TS, hitSets([1, 2, 3], [1, 3])]]),
-    v8Index: new Map(),
-  });
-  // types.ts has no file on disk and no coverage entry -> noData.
-  assert.equal(result.covered, 2);
-  assert.equal(result.total, 3);
-  assert.deepEqual(result.uncovered.get(A_TS), [2]);
-  assert.deepEqual(result.noData, ['apps/demo/src/types.ts', GATE_MJS]);
-});
-
-test('evaluate skips files that are not targets', () => {
-  const root = makeTmpRoot('dcov-notarget-', {});
-  const changed = new Map([
-    ['apps/demo/src/a.spec.ts', new Set([1])],
-    ['docs/guide.md', new Set([1])],
-  ]);
-  const result = evaluate({
-    changed,
-    root,
-    istanbul: new Map(),
-    v8Index: new Map(),
-  });
-  assert.equal(result.total, 0);
-  assert.equal(result.noData.length, 0);
-});
-
-test('allowlist identifies only the exact matching no-data path', () => {
-  const noData = [
-    TEST_UTILS_PATH,
-    'apps/job-tracker/src/test/OtherTestHelper.tsx',
-  ];
-  const entries = [
-    {
-      path: TEST_UTILS_PATH,
-      reason: 'Jest excludes src/test from coverage collection.',
-      scope: 'diff-coverage',
+function evalCtx(overrides = {}) {
+  return {
+    changed: [A_TS],
+    root: makeTmpRoot('dcov-eval-', {}),
+    istanbul: new Map([[A_TS, summary([8, 10], [4, 5])]]),
+    v8: new Map(),
+    baseline: {
+      [A_TS]: {
+        lines: { covered: 9, total: 10 },
+        branches: { covered: 4, total: 5 },
+      },
     },
-  ];
-  assert.deepEqual(allowlistedNoData(noData, entries), [TEST_UTILS_PATH]);
+    entries: [],
+    ...overrides,
+  };
+}
+
+test('evaluate fails when line coverage drops below baseline + epsilon', () => {
+  // baseline 90%, actual 80% -> 10pt drop > 0.5 epsilon.
+  const result = evaluate(evalCtx());
+  assert.equal(result.violations.length, 1);
+  assert.equal(result.violations[0].kind, 'regression');
+  assert.match(result.violations[0].detail, /lines 80\.0% dropped/);
 });
 
-test('v8FileHits marks lines inside ran ranges covered', () => {
-  const root = makeTmpRoot('dcov-v8-', {
-    [GATE_MJS]: 'const a = 1;\nconst b = 2;\n// note\nconst c = 3;\n',
+test('evaluate passes on equal or improved coverage', () => {
+  const root = makeTmpRoot('dcov-eval-ok-', {});
+  const ok = evaluate(
+    evalCtx({
+      root,
+      istanbul: new Map([[A_TS, summary([9, 10], [4, 5])]]),
+    }),
+  );
+  assert.equal(ok.violations.length, 0);
+  const better = evaluate(
+    evalCtx({
+      root,
+      istanbul: new Map([[A_TS, summary([10, 10], [5, 5])]]),
+    }),
+  );
+  assert.equal(better.violations.length, 0);
+});
+
+test('evaluate epsilon boundary: sub-epsilon drops pass', () => {
+  const root = makeTmpRoot('dcov-eps-', {});
+  const baseline = {
+    [A_TS]: {
+      lines: { covered: 1000, total: 1000 },
+      branches: { covered: 1000, total: 1000 },
+    },
+  };
+  const violationsFor = (covered) =>
+    evaluate(
+      evalCtx({
+        root,
+        istanbul: new Map([[A_TS, summary([covered, 1000], [covered, 1000])]]),
+        baseline,
+      }),
+    ).violations.length;
+  assert.equal(violationsFor(995), 0); // 0.5pt drop == epsilon, not >
+  assert.equal(violationsFor(994), 1); // 0.6pt > 0.5
+});
+
+test('evaluate fails on branch coverage drop even when lines hold', () => {
+  const result = evaluate(
+    evalCtx({
+      istanbul: new Map([[A_TS, summary([10, 10], [3, 5])]]),
+    }),
+  );
+  assert.equal(result.violations.length, 1);
+  assert.match(result.violations[0].detail, /branches 60\.0% dropped/);
+});
+
+test('evaluate skips branch comparison for line-only (V8) summaries', () => {
+  const root = makeTmpRoot('dcov-v8only-', {});
+  const result = evaluate(
+    evalCtx({
+      changed: [GATE_MJS],
+      root,
+      istanbul: new Map(),
+      v8: new Map([[GATE_MJS, summary([5, 10])]]),
+      baseline: {
+        [GATE_MJS]: {
+          lines: { covered: 10, total: 10 },
+          // baseline carries branches but V8 cannot measure them -> skip.
+        },
+      },
+    }),
+  );
+  // lines dropped 50% -> still a violation, but only on lines.
+  assert.equal(result.violations.length, 1);
+  assert.doesNotMatch(result.violations[0].detail, /branches/);
+});
+
+test('evaluate enforces the floor for files absent from baseline', () => {
+  const root = makeTmpRoot('dcov-floor-', {
+    'standards.config.json': JSON.stringify({
+      gateConfig: {
+        diffCoverage: {
+          floors: { 'apps/demo': { lines: 90, branches: 90 } },
+        },
+      },
+    }),
   });
-  const abs = path.join(root, 'scripts', 'gate.mjs');
-  // Whole-file range count=1 with an inner count=0 block over line 2.
-  const text = 'const a = 1;\nconst b = 2;\n// note\nconst c = 3;\n';
-  const line2Start = text.indexOf('const b');
-  const line2End = text.indexOf('\n', line2Start) + 1;
-  const hits = v8FileHits(abs, [
-    [
-      { start: 0, end: text.length, count: 1 },
-      { start: line2Start, end: line2End, count: 0 },
-    ],
-  ]);
-  assert.ok(hits.covered.has(1));
-  assert.ok(hits.exec.has(2));
-  assert.ok(!hits.covered.has(2));
-  assert.ok(!hits.exec.has(3)); // comment line skipped
-  assert.ok(hits.covered.has(4));
+  const fail = evaluate(
+    evalCtx({
+      root,
+      istanbul: new Map([[A_TS, summary([8, 10], [8, 10])]]),
+      baseline: {},
+    }),
+  );
+  assert.equal(fail.violations.length, 1);
+  assert.equal(fail.violations[0].kind, 'floor');
+  assert.match(fail.violations[0].detail, /lines 80\.0% < floor 90%/);
+  const pass = evaluate(
+    evalCtx({
+      root,
+      istanbul: new Map([[A_TS, summary([9, 10], [9, 10])]]),
+      baseline: {},
+    }),
+  );
+  assert.equal(pass.violations.length, 0);
 });
 
-test('v8FileHits unions hits across entries of differing granularity', () => {
-  // Regression: an import-only process emits fine-grained count-0 ranges
-  // while the running process emits one coarse count-1 range. Merging by
-  // span would shadow the hit; per-entry evaluation must not.
-  const root = makeTmpRoot('dcov-v8merge-', {
+test('evaluate uses the default floor when no config exists', () => {
+  const result = evaluate(
+    evalCtx({
+      istanbul: new Map([[A_TS, summary([7, 10], null)]]),
+      baseline: {},
+    }),
+  );
+  // 70% lines < default 80 floor; branches null -> skipped.
+  assert.equal(result.violations.length, 1);
+  assert.match(result.violations[0].detail, /lines 70\.0% < floor 80%/);
+});
+
+test('evaluate reports no-data for V8 files but skips istanbul-excluded files', () => {
+  const root = makeTmpRoot('dcov-nodata-', {});
+  const result = evaluate(
+    evalCtx({
+      changed: [A_TS, GATE_MJS, 'apps/demo/src/excluded.ts'],
+      root,
+      istanbul: new Map([[A_TS, summary([10, 10], [10, 10])]]),
+      v8: new Map(),
+      baseline: {},
+    }),
+  );
+  const kinds = result.violations.map((v) => `${v.kind}:${v.rel}`);
+  assert.deepEqual(kinds, [`no-data:${GATE_MJS}`]);
+  // a.ts below floor? it is in baseline? baseline {} -> floor check:
+  // 100% passes. excluded.ts has no istanbul entry -> skipped silently.
+});
+
+test('evaluate skips allowlisted diff-coverage entries entirely', () => {
+  const result = evaluate(
+    evalCtx({
+      entries: [
+        {
+          path: A_TS,
+          reason: 'entry point',
+          category: 'entrypoint',
+          scope: 'diff-coverage',
+        },
+      ],
+      baseline: {},
+    }),
+  );
+  assert.equal(result.violations.length, 0);
+  assert.equal(result.skipped, 1);
+});
+
+test('evaluate ignores test-mapping scoped allowlist entries', () => {
+  // Below-floor coverage: if the legacy scope were honored the file would
+  // be skipped; it must still hit the floor check.
+  const result = evaluate(
+    evalCtx({
+      istanbul: new Map([[A_TS, summary([7, 10], [7, 10])]]),
+      baseline: {},
+      entries: [
+        {
+          path: A_TS,
+          reason: 'legacy',
+          category: 'entrypoint',
+          scope: 'test-mapping',
+        },
+      ],
+    }),
+  );
+  assert.equal(result.violations.length, 1);
+  assert.equal(result.violations[0].kind, 'floor');
+});
+
+test('istanbulSummaries extracts line and branch counts', () => {
+  const root = makeTmpRoot('dcov-ist-', {});
+  writeTree(root, {
+    'apps/demo/coverage/coverage-final.json': coverageJson(root, {
+      [A_TS]: istanbulEntry([1, 0], [[1, 0]]),
+    }),
+  });
+  const map = istanbulSummaries(root);
+  const entry = map.get(A_TS);
+  assert.deepEqual(entry.lines, { covered: 1, total: 2 });
+  assert.deepEqual(entry.branches, { covered: 1, total: 2 });
+});
+
+test('istanbulSummaries reports zero branches as 0/0', () => {
+  const root = makeTmpRoot('dcov-ist0-', {});
+  writeTree(root, {
+    'apps/demo/coverage/coverage-final.json': coverageJson(root, {
+      [A_TS]: istanbulEntry([1, 1]),
+    }),
+  });
+  const entry = istanbulSummaries(root).get(A_TS);
+  assert.deepEqual(entry.branches, { covered: 0, total: 0 });
+});
+
+test('v8Summaries maps absolute V8 paths to repo-relative line summaries', () => {
+  const root = makeTmpRoot('dcov-v8sum-', {
     [GATE_MJS]: 'const a = 1;\nconst b = 2;\n',
   });
   const abs = path.join(root, 'scripts', 'gate.mjs');
-  const text = 'const a = 1;\nconst b = 2;\n';
-  const line2Start = text.indexOf('const b');
-  const line2End = text.length;
-  const hits = v8FileHits(abs, [
-    // Import-only entry: every line its own zero-count range.
-    [
-      { start: 0, end: line2Start, count: 0 },
-      { start: line2Start, end: line2End, count: 0 },
-    ],
-    // Running entry: one coarse range covering the whole file.
-    [{ start: 0, end: text.length, count: 1 }],
+  const index = new Map();
+  // Fake index entries directly: whole-file range count=1.
+  index.set(abs, [[{ start: 0, end: 30, count: 1 }]]);
+  const summaries = v8Summaries(root, index);
+  const entry = summaries.get(GATE_MJS);
+  assert.ok(entry);
+  assert.equal(entry.branches, null);
+  assert.equal(entry.lines.total, 2);
+  assert.equal(entry.lines.covered, 2);
+});
+
+test('buildBaseline emits sorted target files with deterministic shape', () => {
+  const root = makeTmpRoot('dcov-bl-', {});
+  const istanbul = new Map([
+    [A_TS, summary([8, 10], [4, 5])],
+    ['apps/demo/src/z.ts', summary([1, 1])],
+    ['apps/demo/src/a.spec.ts', summary([1, 1])], // not a target
   ]);
-  assert.ok(hits.covered.has(1));
-  assert.ok(hits.covered.has(2));
-});
-
-test('v8FileHits falls back to line-overlapping ranges, skips unranged lines', () => {
-  const root = makeTmpRoot('dcov-v8fb-', {
-    [GATE_MJS]: 'aa = f();\nbb = 2;\ncc = 3;\n',
+  const v8 = new Map([[GATE_MJS, summary([3, 4])]]);
+  const baseline = buildBaseline(root, istanbul, v8);
+  assert.equal(baseline.version, 1);
+  assert.deepEqual(
+    Object.keys(baseline.files),
+    [A_TS, 'apps/demo/src/z.ts', GATE_MJS].toSorted(),
+  );
+  assert.deepEqual(baseline.files[A_TS], {
+    lines: { covered: 8, total: 10 },
+    branches: { covered: 4, total: 5 },
   });
-  const abs = path.join(root, 'scripts', 'gate.mjs');
-  const text = 'aa = f();\nbb = 2;\ncc = 3;\n';
-  // Range starts mid-line-1, after the first token: innermost-at-pos finds
-  // nothing, so the span-overlap fallback decides. Lines 2-3 have no
-  // overlapping range at all and stay non-executable.
-  const fStart = text.indexOf('f()');
-  const hits = v8FileHits(abs, [
-    [{ start: fStart, end: fStart + 3, count: 1 }],
-  ]);
-  assert.ok(hits.exec.has(1));
-  assert.ok(hits.covered.has(1));
-  assert.ok(!hits.exec.has(2));
-  assert.ok(!hits.exec.has(3));
-});
-
-test('runScriptsCoverage emits V8 JSON for the fixture suite', () => {
-  const root = makeTmpRoot('dcov-runner-', {
-    'scripts/tiny.spec.mjs':
-      "import { test } from 'node:test';\ntest('t', () => {});\n",
+  assert.deepEqual(baseline.files[GATE_MJS], {
+    lines: { covered: 3, total: 4 },
   });
-  const result = runScriptsCoverage(root);
-  assert.equal(result.status, 0);
-  const v8Dir = path.join(root, 'coverage', 'v8-scripts');
-  assert.ok(existsSync(v8Dir));
-  assert.ok(readdirSync(v8Dir).length > 0);
 });
 
-test('run-scripts-coverage CLI cleans stale artifacts and honors --root', () => {
-  const root = makeTmpRoot('dcov-cli-runner-', {
-    'scripts/tiny.spec.mjs':
-      "import { test } from 'node:test';\ntest('t', () => {});\n",
-  });
-  const v8Dir = path.join(root, 'coverage', 'v8-scripts');
-  mkdirSync(v8Dir, { recursive: true });
-  const stale = path.join(v8Dir, 'stale.json');
-  writeFileSync(stale, '{}');
-  const result = runRepoScript('scripts/run-scripts-coverage.mjs', [
-    '--root',
-    root,
-  ]);
-  assert.equal(result.status, 0, result.stderr);
-  assert.ok(!existsSync(stale));
-  assert.ok(readdirSync(v8Dir).length > 0);
-});
-
-const ISTANBUL = {
-  statementMap: {
-    0: { start: { line: 1, column: 0 }, end: { line: 1, column: 10 } },
-    1: { start: { line: 2, column: 0 }, end: { line: 2, column: 10 } },
-  },
-  s: { 0: 1, 1: 0 },
-};
-
-test('istanbulCoverage reads workspace coverage-final.json files', () => {
-  const root = makeTmpRoot('dcov-istanbul-', {});
-  const absKey = path.join(root, 'apps', 'demo', 'src', 'a.ts');
+test('loadBaseline returns null for missing or malformed files', () => {
+  const root = makeTmpRoot('dcov-lb-', {});
+  assert.equal(loadBaseline(root), null);
+  writeTree(root, { '.coverage-baseline.json': '{bad json' });
+  assert.equal(loadBaseline(root), null);
   writeTree(root, {
-    'apps/demo/coverage/coverage-final.json': JSON.stringify({
-      files: { [absKey]: ISTANBUL },
+    '.coverage-baseline.json': JSON.stringify({ version: 2, files: {} }),
+  });
+  assert.equal(loadBaseline(root), null);
+  writeTree(root, {
+    '.coverage-baseline.json': JSON.stringify({
+      version: 1,
+      files: { [A_TS]: { lines: { covered: 1, total: 2 } } },
     }),
   });
-  const hits = istanbulCoverage(root);
-  const fileHits = hits.get('apps/demo/src/a.ts');
-  assert.ok(fileHits.exec.has(1) && fileHits.exec.has(2));
-  assert.ok(fileHits.covered.has(1));
-  assert.ok(!fileHits.covered.has(2));
+  assert.deepEqual(loadBaseline(root), {
+    [A_TS]: { lines: { covered: 1, total: 2 } },
+  });
 });
 
-test('v8CoverageIndex keeps per-process entries separate', () => {
-  const dir = path.join(makeTmpRoot('dcov-v8idx-', {}), 'v8');
-  mkdirSync(dir, { recursive: true });
-  const abs = path.join(dir, '..', 'mod.mjs');
-  const entry = (count) =>
-    JSON.stringify({
-      result: [
-        {
-          url: pathToFileURL(abs).href,
-          functions: [{ ranges: [{ startOffset: 0, endOffset: 50, count }] }],
-        },
-      ],
-    });
-  writeFileSync(path.join(dir, 'a.json'), entry(0));
-  writeFileSync(path.join(dir, 'b.json'), entry(3));
-  const index = v8CoverageIndex(dir);
-  const entries = index.get(abs);
-  assert.equal(entries.length, 2);
-  assert.deepEqual(
-    entries.map((ranges) => ranges[0].count),
-    [0, 3],
-  );
+test('summarizeHits converts exec/covered sets to counts', () => {
+  const out = summarizeHits({
+    exec: new Set([1, 2, 3]),
+    covered: new Set([1, 3]),
+  });
+  assert.deepEqual(out, {
+    lines: { covered: 2, total: 3 },
+    branches: null,
+  });
 });

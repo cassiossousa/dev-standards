@@ -85,9 +85,11 @@ Every allowlist/exception mechanism is backed by one deterministic gate per
 category — a `reason` string is documentation, never proof:
 
 - `.regression-gate-allowlist.json` entries require a `category`
-  (`covered-elsewhere`, `entrypoint`); `confirm-allowlist.mjs` mechanically
-  proves each one (import-reachability from an asserting spec, or an
-  index.html/package.json entry reference). Stale entries fail.
+  (`entrypoint` — the only live category); `confirm-allowlist.mjs`
+  mechanically proves each one (an index.html/package.json entry
+  reference). Stale entries fail. The retired `covered-elsewhere`
+  category was removed with the test-mapping gate — every other target
+  must produce real coverage data.
 - `gateConfig.dependencyVersions.allowlist` entries are proven inline by
   `check-dependency-versions.mjs`: duplication must be forced by mutually
   exclusive declared ranges or an unsatisfiable resolved version.
@@ -96,12 +98,46 @@ category — a `reason` string is documentation, never proof:
   `scriptOrchestration.singleProcessGates`, `duplicateCode.ignore`,
   `lintStaged.ignore`, `dataLiterals.exemptFragments`) are proven by the
   same `confirm-allowlist.mjs` run (via `gate-exemptions.mjs`) — each
-  entry must match real paths and must not hide test-required targets or
-  hand-written source.
+  entry must match real paths and must not hide coverage-measurable
+  targets or hand-written source.
 
 Wire `confirm-allowlist` into `gateConfig.verify.suites` (it is a cheap,
-filesystem-only check) — run it after coverage/test steps so
-`covered-elsewhere` proofs see the full spec tree.
+filesystem-only check).
+
+## 4b. Diff coverage ratchet (CI only)
+
+`check-diff-coverage.mjs` replaced the retired `check-new-code-tests`
+same-diff test-mapping gate. It runs **only on CI** (suite `all`, never
+pre-commit/pre-push) and enforces "coverage never goes down" instead of
+"every change ships a spec":
+
+- Changed target files (`isTargetFile`: `apps/*/src`, `packages/*`,
+  `scripts/*`, `orchestrators/*`) are compared against a committed
+  `.coverage-baseline.json` — line coverage always, branch coverage for
+  jest workspaces (V8 script coverage is line-only).
+- A drop beyond `gateConfig.diffCoverage.epsilon` percentage points
+  (default 0.5) fails; a file absent from the baseline must meet
+  `gateConfig.diffCoverage.floors[<area>]` (fallback 80/80).
+- Files jest `collectCoverageFrom` excludes produce no istanbul entry and
+  are skipped silently — no per-file test is demanded. `scripts/` files
+  with no V8 entry DO fail (nothing executed them).
+- `.regression-gate-allowlist.json` scope `"diff-coverage"` excuses a
+  file entirely (category `entrypoint`) — use it for bootstrap files
+  coverage can never measure.
+
+Wire-up: add the step to suite `all` with `dependsOn` on every coverage
+producer (jest `--coverage` steps + `run-scripts-coverage`), commit a
+`.coverage-baseline.json` generated via
+`node scripts/check-diff-coverage.mjs --update-baseline`, and set
+`gateConfig.diffCoverage.floors` to mirror your jest
+`coverageThreshold.global` values per workspace.
+
+**Migration from check-new-code-tests:** remove the gate from
+`gateConfig.verify.suites`, `package.json` scripts, pre-push gate lists,
+and `gateConfig.scriptOrchestration.singleProcessGates`; delete
+`covered-elsewhere` allowlist entries (the category no longer exists);
+re-scope `test-mapping` entries to `diff-coverage` or drop them; run
+`sync apply --prune` to delete the orphaned `scripts/new-code/*` files.
 
 ## 5. Wire CI to the reusable workflows
 

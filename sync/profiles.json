@@ -128,10 +128,6 @@
           "to": "scripts/diff-coverage-data.mjs"
         },
         {
-          "from": "gates/diff-coverage-diff.mjs",
-          "to": "scripts/diff-coverage-diff.mjs"
-        },
-        {
           "from": "gates/diff-coverage-fixtures.mjs",
           "to": "scripts/diff-coverage-fixtures.mjs"
         },

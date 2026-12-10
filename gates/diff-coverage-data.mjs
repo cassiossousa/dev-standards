@@ -1,15 +1,16 @@
-// Coverage artifact -> per-file executable-line hit data for
+// Coverage artifact -> per-file coverage summaries for
 // check-diff-coverage.mjs. Two producers, one normalized shape
-// Map<repoRel, { exec: Set<line>, covered: Set<line> }> where a line is
-// "executable" when a statement/range covers it and "covered" when that
-// statement/range ran at least once.
+// Map<repoRel, { lines: {covered,total}, branches: {covered,total}|null }>:
 //
 //   - jest coverage-final.json (istanbul): statementMap + per-statement
-//     hit counts, one file per workspace under apps/*/coverage and
+//     hit counts for lines, branchMap + per-branch-path counts for
+//     branches, one file per workspace under apps/*/coverage and
 //     packages/*/coverage.
 //   - node --test NODE_V8_COVERAGE JSON (scripts/*.mjs run by
 //     run-scripts-coverage.mjs, including gate scripts spawned via
 //     spawnSync): V8 block-coverage ranges converted to line hits.
+//     V8 has no branch data, so script/orchestrator summaries carry
+//     branches: null and the gate compares lines only.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,6 +18,15 @@ import { gateConfig } from './gate-config.mjs';
 
 function emptyHits() {
   return { exec: new Set(), covered: new Set() };
+}
+
+// hits is { exec: Set<line>, covered: Set<line> }; a line counts once no
+// matter how many statements span it.
+export function summarizeHits(hits) {
+  return {
+    lines: { covered: hits.covered.size, total: hits.exec.size },
+    branches: null,
+  };
 }
 
 function locLine(node) {
@@ -50,6 +60,28 @@ function istanbulFileHits(entry) {
   return hits;
 }
 
+// Each entry in branchMap.locations is one branch path; b[id] holds the
+// per-path hit counts in the same order. A path counts as covered when
+// its count is > 0.
+function istanbulBranchCounts(entry) {
+  const { b = {} } = entry;
+  let covered = 0;
+  let total = 0;
+  for (const counts of Object.values(b)) {
+    for (const count of counts) {
+      total += 1;
+      if (count > 0) covered += 1;
+    }
+  }
+  return { covered, total };
+}
+
+function istanbulFileSummary(entry) {
+  const summary = summarizeHits(istanbulFileHits(entry));
+  summary.branches = istanbulBranchCounts(entry);
+  return summary;
+}
+
 function workspaceCoverageFiles(topDir) {
   if (!existsSync(topDir)) return [];
   return readdirSync(topDir, { withFileTypes: true })
@@ -68,7 +100,7 @@ function coverageJsonFiles(root) {
 
 function mergeIstanbulFile(hits, root, abs, entry) {
   const rel = path.relative(root, abs).split(path.sep).join('/');
-  hits.set(rel, istanbulFileHits(entry));
+  hits.set(rel, istanbulFileSummary(entry));
 }
 
 function mergeCoverageJson(hits, root, file) {
@@ -79,7 +111,7 @@ function mergeCoverageJson(hits, root, file) {
 }
 
 // Jest emits coverage-final.json per workspace; keys are absolute paths.
-export function istanbulCoverage(root) {
+export function istanbulSummaries(root) {
   const hits = new Map();
   for (const file of coverageJsonFiles(root)) {
     mergeCoverageJson(hits, root, file);
@@ -215,4 +247,17 @@ function mergeEntryHits(hits, text, starts, ranges) {
     hits.exec.add(line + 1);
     if (range.count > 0) hits.covered.add(line + 1);
   }
+}
+
+// V8 index -> Map<repoRel, summary> for files inside root. V8 has no
+// branch data, so every summary carries branches: null.
+export function v8Summaries(root, index) {
+  const summaries = new Map();
+  for (const [abs, entries] of index) {
+    const rel = path.relative(root, abs).split(path.sep).join('/');
+    if (rel === '' || rel.startsWith('..') || path.isAbsolute(rel)) continue;
+    if (!existsSync(abs)) continue;
+    summaries.set(rel, summarizeHits(v8FileHits(abs, entries)));
+  }
+  return summaries;
 }

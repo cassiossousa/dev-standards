@@ -2,7 +2,6 @@
 // Pre-commit hook with auto-prioritization for failed checks
 
 import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -22,36 +21,6 @@ function spawnLintStaged() {
     stdio: 'inherit',
     shell: process.platform === 'win32',
   });
-}
-
-const STAGED_TESTS_SCRIPT = path.join(
-  ROOT,
-  'scripts',
-  'new-code',
-  'check-new-code-tests.mjs',
-);
-
-function spawnStagedTests() {
-  execFileSync(process.execPath, [STAGED_TESTS_SCRIPT, '--staged'], {
-    cwd: ROOT,
-    stdio: 'inherit',
-  });
-}
-
-// Fast deterministic floor before lint-staged: a commit that touches
-// production targets must stage a test file. Skipped when the consumer
-// does not vendor the gate.
-export function runStagedTests(
-  spawn = spawnStagedTests,
-  scriptPath = STAGED_TESTS_SCRIPT,
-) {
-  if (!existsSync(scriptPath)) return { success: true, skipped: true };
-  try {
-    spawn();
-    return { success: true, skipped: false };
-  } catch (error) {
-    return { success: false, skipped: false, error };
-  }
 }
 
 export function runLintStaged(spawn = spawnLintStaged, failedLog = FAILED_LOG) {
@@ -74,16 +43,6 @@ function reportFailure(result, logPath) {
   return 1;
 }
 
-// Runs the staged-tests floor first; returns the exit code on failure or
-// null when the commit may proceed to lint-staged.
-function runStagedGateFirst({ logPath, stagedSpawn, stagedScript }) {
-  const staged = runStagedTests(stagedSpawn, stagedScript);
-  if (staged.success) return null;
-  saveFailedJobs(logPath, ['new-code-tests']);
-  log.error('pre-commit checks failed: new-code-tests');
-  return 1;
-}
-
 function reportPreviousFailures(logPath) {
   const previousFailures = extractFailedJobs(logPath);
   if (previousFailures.length === 0) return;
@@ -102,19 +61,7 @@ function finishWithLintStaged(spawn, logPath) {
   return reportFailure(result, logPath);
 }
 
-export function main({
-  spawn = spawnLintStaged,
-  logPath = FAILED_LOG,
-  stagedSpawn = spawnStagedTests,
-  stagedScript,
-} = {}) {
-  const stagedExit = runStagedGateFirst({
-    logPath,
-    stagedSpawn,
-    stagedScript,
-  });
-  if (stagedExit !== null) return stagedExit;
-
+export function main({ spawn = spawnLintStaged, logPath = FAILED_LOG } = {}) {
   reportPreviousFailures(logPath);
   return finishWithLintStaged(spawn, logPath);
 }
