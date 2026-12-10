@@ -56,7 +56,8 @@ export default {
       // Typed ESLint (strictTypeChecked) is too slow for pre-commit - it
       // stays in the repo's typed-lint gate / CI. Pre-commit keeps only
       // fast tools (hooks-autofix, CI-enforces model).
-      (chunk) => `oxlint --fix --deny-warnings -D correctness -D suspicious ${chunk}`,
+      (chunk) =>
+        `oxlint --fix --deny-warnings -D correctness -D suspicious ${chunk}`,
       (chunk) => `biome check --write ${chunk}`,
       (chunk) => `prettier --write ${chunk}`,
       (chunk) => `secretlint ${chunk}`,

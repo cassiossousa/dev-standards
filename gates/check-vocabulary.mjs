@@ -1,8 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
-import { gateConfig } from './gate-config.mjs';
 import { ROOT } from './check-gate-lib.mjs';
+import { gateConfig } from './gate-config.mjs';
 import { createLogger } from './logger.mjs';
 import {
   clusterKey,
