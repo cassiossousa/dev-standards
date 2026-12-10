@@ -75,7 +75,10 @@ test('hasUnsatisfiableResolvedVersion finds transitive-only copies', () => {
   );
   // Every resolved version is explained by a declared range.
   assert.equal(
-    hasUnsatisfiableResolvedVersion(['^18.0.0', '^19.0.0'], ['18.3.1', '19.3.1']),
+    hasUnsatisfiableResolvedVersion(
+      ['^18.0.0', '^19.0.0'],
+      ['18.3.1', '19.3.1'],
+    ),
     false,
   );
 });

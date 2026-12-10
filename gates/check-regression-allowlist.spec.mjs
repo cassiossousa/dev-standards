@@ -61,7 +61,8 @@ test('falsification: covered-elsewhere without an importing spec fails', () => {
 
 test('pass: entrypoint proven by index.html reference', () => {
   const result = runGateOnTree(PREFIX, SCRIPT, {
-    'apps/demo/index.html': '<script type="module" src="/src/main.tsx"></script>\n',
+    'apps/demo/index.html':
+      '<script type="module" src="/src/main.tsx"></script>\n',
     'apps/demo/src/main.tsx': 'console.log("boot");\n',
     ...allowlist([entry('apps/demo/src/main.tsx', 'entrypoint')]),
   });
@@ -140,7 +141,8 @@ test('pass: types-only proven by pure type module', () => {
 
 test('falsification: types-only on runtime code fails', () => {
   const result = runGateOnTree(PREFIX, SCRIPT, {
-    'packages/ui/src/widget.ts': 'export const w = compute();\nfunction compute() { return 1; }\n',
+    'packages/ui/src/widget.ts':
+      'export const w = compute();\nfunction compute() { return 1; }\n',
     ...allowlist([entry('packages/ui/src/widget.ts', 'types-only')]),
   });
   expectGateFail(result, /not a pure type module/);

@@ -19,18 +19,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { createLogger } from './logger.mjs';
-import { resolveRootArg } from './repo-root.mjs';
-import {
-  listFilesUnder,
-  normalizeRelPath,
-  packageScriptCommands,
-  readJsonSafe,
-  verifySuiteCommands,
-} from './repo-scan.mjs';
-import {
-  ALLOWLIST_CATEGORIES,
-  parseAllowlist,
-} from './new-code/allowlist.mjs';
+import { ALLOWLIST_CATEGORIES, parseAllowlist } from './new-code/allowlist.mjs';
 import { fileHasRealAssertion } from './new-code/assertions.mjs';
 import { createAssertionChecker } from './new-code/evaluate.mjs';
 import { allSpecFiles, importCoveredFiles } from './new-code/imports.mjs';
@@ -39,16 +28,19 @@ import {
   isPureReexportBarrel,
   isPureTypeModule,
 } from './new-code/ts-ast-helpers.mjs';
+import { resolveRootArg } from './repo-root.mjs';
+import {
+  listFilesUnder,
+  normalizeRelPath,
+  packageScriptCommands,
+  readJsonSafe,
+  verifySuiteCommands,
+} from './repo-scan.mjs';
 
 const log = createLogger('check-regression-allowlist');
 const ROOT = resolveRootArg();
 const ALLOWLIST_NAME = '.regression-gate-allowlist.json';
-const ENTRYPOINT_BASENAMES = new Set([
-  'main',
-  'index',
-  'entry',
-  'bootstrap',
-]);
+const ENTRYPOINT_BASENAMES = new Set(['main', 'index', 'entry', 'bootstrap']);
 const OPS_DIRS = new Set(['scripts', 'tools', 'ops', 'bin']);
 const OPS_EXT = /\.(?:[cm]?js|ts|py|sh|ps1)$/i;
 
@@ -87,11 +79,13 @@ function proofCoveredElsewhere(root, entry, coveredSet) {
 
 // Entrypoints sit directly under a src/ root: src/main.tsx or
 // apps/<app>/src/main.tsx - never deep in feature code.
-const ENTRYPOINT_AT_SRC_ROOT = /^(?:src\/[^/]+|apps\/[^/]+\/src\/[^/]+)\.[cm]?[jt]sx?$/;
+const ENTRYPOINT_AT_SRC_ROOT =
+  /^(?:src\/[^/]+|apps\/[^/]+\/src\/[^/]+)\.[cm]?[jt]sx?$/;
 
 function proofEntrypoint(root, entry) {
   const p = normalizeRelPath(entry.path);
-  if (isDirEntry(p)) return 'entrypoint entries must name a file, not a directory';
+  if (isDirEntry(p))
+    return 'entrypoint entries must name a file, not a directory';
   const abs = absFor(p);
   if (!existsSync(abs)) return null; // staleness handled by caller
   const base = path.basename(p).replace(/\.[^.]+$/, '');
@@ -118,7 +112,10 @@ function proofEntrypoint(root, entry) {
   const pkg = readJsonSafe(ROOT, 'package.json');
   const pkgRef = ['main', 'module', 'browser']
     .map((k) => pkg?.[k])
-    .some((v) => typeof v === 'string' && (v.includes(p) || v.includes(srcRelative)));
+    .some(
+      (v) =>
+        typeof v === 'string' && (v.includes(p) || v.includes(srcRelative)),
+    );
   if (!referenced && !pkgRef) {
     return `${p} is not referenced by index.html or package.json entry fields`;
   }
@@ -173,9 +170,7 @@ function proofVerifyStep(root, entry) {
     ...packageScriptCommands(ROOT),
     ...verifySuiteCommands(ROOT),
   ];
-  const hit = haystacks.some(
-    (cmd) => cmd.includes(p) || cmd.includes(base),
-  );
+  const hit = haystacks.some((cmd) => cmd.includes(p) || cmd.includes(base));
   if (!hit) {
     return `${p} is not referenced by any package.json script or verify.suites step`;
   }
