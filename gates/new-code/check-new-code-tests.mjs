@@ -49,9 +49,12 @@
 //
 // Allowlist: `.regression-gate-allowlist.json` at the repo root - a JSON
 // array of {"path": "<repo-relative file or prefix ending in '/' >",
-// "reason": "<non-empty>", "scope": "test-mapping" | "diff-coverage"}.
+// "reason": "<non-empty>", "category": "<see ALLOWLIST_CATEGORIES>",
+// "scope": "test-mapping" | "diff-coverage"}.
 // Scope is optional and unscoped entries apply to both gates. Entries
 // matching no target in this diff are warn-only; malformed entries fail.
+// Category proofs are enforced by check-regression-allowlist.mjs - the
+// single deterministic gate for this allowlist category.
 //
 // Deterministic: git + filesystem + TS AST only, sorted output, arg-array
 // spawn (no shell), explicit exit codes. node builtins + `typescript`

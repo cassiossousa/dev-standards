@@ -46,7 +46,7 @@ test('falsification: shared dep with two resolved versions fails', () => {
       'apps/b/node_modules/lodash': { version: '4.17.20' },
     }),
   });
-  expectGateFail(result, /lodash: declared in 2 workspaces/);
+  expectGateFail(result, /lodash: declared in multiple workspaces/);
 });
 
 test('pass: single-workspace dep may nest transitive copies', () => {
@@ -101,6 +101,35 @@ test('falsification: stale allowlist entry fails', () => {
     }),
   );
   expectGateFail(result, /Stale ALLOWLIST entries.*react/);
+});
+
+test('falsification: allowlist entry without forced duplication fails', () => {
+  // Both workspaces declare the same overlapping range and every resolved
+  // version satisfies it - the duplicate is NOT provably forced, so the
+  // allowlist entry is an unchecked escape hatch and must fail.
+  const result = runGateOnTree(
+    TMP_PREFIX,
+    SCRIPT,
+    allowlistFixture('^18.0.0', {
+      'node_modules/react': { version: '18.3.1' },
+      'apps/b/node_modules/react': { version: '18.2.0' },
+    }),
+  );
+  expectGateFail(result, /not provably forced[\s\S]*react/);
+});
+
+test('pass: allowlist proven by an unsatisfiable resolved version', () => {
+  // Declared ranges overlap, but the lock carries a nested copy no declared
+  // range can satisfy - a transitive duplicate npm could not hoist.
+  const result = runGateOnTree(
+    TMP_PREFIX,
+    SCRIPT,
+    allowlistFixture('^18.0.0', {
+      'node_modules/react': { version: '18.3.1' },
+      'node_modules/other/node_modules/react': { version: '17.0.2' },
+    }),
+  );
+  expectGateOk(result);
 });
 
 test('falsification: workspace-nested duplicate is caught', () => {

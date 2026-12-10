@@ -64,8 +64,7 @@ function escapeRegExp(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function hasExemptSegment(segments) {
-  const exempt = exemptSegments();
+function hasExemptSegment(segments, exempt) {
   return segments.some((seg) => exempt.has(seg));
 }
 
@@ -80,19 +79,32 @@ function exemptByBase(base) {
   return EXEMPT_EXT.test(base) || isConfig || isLockfile || isLogger;
 }
 
-function exemptByStructure(rel, segments) {
+function exemptByStructure(rel, segments, exempt, infrastructure) {
   return (
-    hasExemptSegment(segments) ||
+    hasExemptSegment(segments, exempt) ||
     hasGeneratedApi(rel) ||
-    isInfrastructureScript(rel)
+    (infrastructure && isInfrastructureScript(rel))
   );
 }
 
-export function isExemptPath(rel) {
+function isExemptPathWith(rel, exempt, infrastructure) {
   const segments = rel.split('/');
   const base = posixBasename(rel);
   if (exemptByBase(base)) return true;
-  return exemptByStructure(rel, segments);
+  return exemptByStructure(rel, segments, exempt, infrastructure);
+}
+
+export function isExemptPath(rel) {
+  return isExemptPathWith(rel, exemptSegments(), true);
+}
+
+// Exemption check using ONLY the built-in defaults - consumer-declared
+// exemptSegments/infrastructureScripts are ignored. check-gate-exemptions
+// uses this to prove a consumer exemption does not hide real targets: the
+// question is "would this file need a test without the exemption?".
+const CORE_EXEMPT_SEGMENTS = new Set(DEFAULT_EXEMPT_SEGMENTS);
+function isExemptPathCore(rel) {
+  return isExemptPathWith(rel, CORE_EXEMPT_SEGMENTS, false);
 }
 
 // A changed file that counts as "a test landed in this change" for the
@@ -143,14 +155,24 @@ function isRuntimeSourceTarget(rel, base, root) {
   return !(existsSync(abs) && isPureTypeModule(abs));
 }
 
-export function isTargetFile(rel, root) {
-  if (isExemptPath(rel)) return false;
+function isTargetFileWith(rel, root, exemptCheck) {
+  if (exemptCheck(rel)) return false;
   const base = posixBasename(rel);
   if (isNonSourceName(base)) return false;
   if (isScriptTarget(rel, base)) return true;
   if (!isRuntimeSourceTarget(rel, base, root)) return false;
   if (isAppSourceTarget(rel, base)) return true;
   return isPackageSourceFile(rel, base, root);
+}
+
+export function isTargetFile(rel, root) {
+  return isTargetFileWith(rel, root, isExemptPath);
+}
+
+// isTargetFile ignoring consumer-declared exemptions - the proof primitive
+// for check-gate-exemptions' exemptSegments check.
+export function isTargetFileCore(rel, root) {
+  return isTargetFileWith(rel, root, isExemptPathCore);
 }
 
 // The tree a target's tests must live under: apps scope to src/, packages

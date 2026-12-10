@@ -3,6 +3,10 @@ import path from 'node:path';
 import { gateConfig } from './gate-config.mjs';
 import { createLogger } from './logger.mjs';
 import { resolveRootArg, workspaceDirs } from './repo-root.mjs';
+import {
+  hasUnsatisfiableResolvedVersion,
+  rangesAreMutuallyExclusive,
+} from './semver-lite.mjs';
 
 // Gate: a dependency declared by two or more workspaces ("shared") must
 // resolve to exactly one version in package-lock.json. A second resolved
@@ -13,6 +17,13 @@ import { resolveRootArg, workspaceDirs } from './repo-root.mjs';
 // gateConfig.dependencyVersions.allowlist ({ "name": "reason" }) - delete
 // the entry when the exception goes away. Single-package repos (no
 // workspaces) pass trivially.
+//
+// This gate is also the deterministic proof for its allowlist category:
+// an allowlisted dep is exempt ONLY while the duplication is provably
+// forced - either the declared ranges are mutually exclusive across
+// workspaces, or a resolved version satisfies no declared range (a
+// transitive/nested copy). An allowlist entry that cannot prove necessity
+// fails the gate.
 
 const log = createLogger('check-dependency-versions');
 const ROOT = resolveRootArg();
@@ -31,21 +42,21 @@ function workspacePackageJsons(root) {
     .filter((manifest) => existsSync(manifest));
 }
 
-function declaredSections(pkg) {
-  return DEP_SECTIONS.flatMap((section) => Object.keys(pkg[section] ?? {}));
-}
-
-// dep name -> set of workspace dirs declaring it (any dep section)
-function declaredWorkspaces(root) {
+// dep name -> Map(version range -> Set of workspace dirs declaring it)
+function declaredRanges(root) {
   const declared = new Map();
-  const add = (name, ws) => {
-    if (!declared.has(name)) declared.set(name, new Set());
-    declared.get(name).add(ws);
-  };
   for (const manifest of workspacePackageJsons(root)) {
     const pkg = JSON.parse(readFileSync(manifest, 'utf8'));
     const ws = path.relative(root, path.dirname(manifest)) || '.';
-    for (const name of declaredSections(pkg)) add(name, ws);
+    for (const section of DEP_SECTIONS) {
+      for (const [name, range] of Object.entries(pkg[section] ?? {})) {
+        if (typeof range !== 'string') continue;
+        if (!declared.has(name)) declared.set(name, new Map());
+        const byRange = declared.get(name);
+        if (!byRange.has(range)) byRange.set(range, new Set());
+        byRange.get(range).add(ws);
+      }
+    }
   }
   return declared;
 }
@@ -84,36 +95,67 @@ function resolvedVersions(root, names) {
   return resolved;
 }
 
-const declared = declaredWorkspaces(ROOT);
+const declared = declaredRanges(ROOT);
 const shared = new Set(
   [...declared.entries()]
-    .filter(([, workspaces]) => workspaces.size >= 2)
+    .filter(([, byRange]) => {
+      const workspaces = new Set();
+      for (const ws of byRange.values()) for (const w of ws) workspaces.add(w);
+      return workspaces.size >= 2;
+    })
     .map(([name]) => name),
 );
 const resolved = resolvedVersions(ROOT, shared);
 
+// All declared range strings for a dep across every workspace/section.
+function declaredRangeList(name) {
+  const byRange = declared.get(name);
+  return byRange ? [...byRange.keys()] : [];
+}
+
+// The allowlist proof: duplication must be forced by the manifests, not
+// merely tolerated. Two deterministic proofs suffice:
+//   1. rangesAreMutuallyExclusive - no single version satisfies every
+//      workspace's declared range (e.g. react 18 pin vs ^19).
+//   2. hasUnsatisfiableResolvedVersion - a locked version satisfies no
+//      declared range, so it is a nested/transitive copy (e.g. vite 6
+//      under a vite-8 workspace set, zod 3 under chromium-bidi).
+function allowlistProven(name) {
+  const ranges = declaredRangeList(name);
+  const versions = [...(resolved.get(name)?.keys() ?? [])];
+  if (versions.length <= 1) return false;
+  return (
+    rangesAreMutuallyExclusive(ranges, versions) ||
+    hasUnsatisfiableResolvedVersion(ranges, versions)
+  );
+}
+
 const violations = [];
+const unprovenAllowlist = [];
 const staleAllowlist = new Set(ALLOWLIST.keys());
 for (const name of [...shared].toSorted()) {
   const byVersion = resolved.get(name);
   if (!byVersion || byVersion.size <= 1) continue;
   staleAllowlist.delete(name);
-  if (ALLOWLIST.has(name)) continue;
-  const detail = [...byVersion.entries()]
-    .map(
-      ([version, paths]) => `${version} (${paths.length}x, e.g. ${paths[0]})`,
-    )
-    .join('; ');
-  violations.push(
-    `${name}: declared in ${declared.get(name).size} workspaces but resolves to ${byVersion.size} versions - ${detail}`,
-  );
+  if (!ALLOWLIST.has(name)) {
+    const detail = [...byVersion.entries()]
+      .map(
+        ([version, paths]) =>
+          `${version} (${paths.length}x, e.g. ${paths[0]})`,
+      )
+      .join('; ');
+    violations.push(
+      `${name}: declared in multiple workspaces but resolves to ${byVersion.size} versions - ${detail}`,
+    );
+    continue;
+  }
+  if (!allowlistProven(name)) {
+    unprovenAllowlist.push(name);
+  }
 }
-// Allowlist entries for deps that are shared here but no longer duplicated
-// are stale. Entries for deps absent from this tree can't be assessed.
-const unused = [...staleAllowlist].filter(
-  (name) =>
-    shared.has(name) && (!resolved.get(name) || resolved.get(name).size <= 1),
-);
+// Every allowlist entry must correspond to a currently-duplicated shared
+// dep - anything else is dead config and fails as stale.
+const unused = [...staleAllowlist];
 
 if (violations.length > 0) {
   log.error(
@@ -125,12 +167,22 @@ if (violations.length > 0) {
       'or document the exception in standards.config.json gateConfig.dependencyVersions.allowlist.',
   );
 }
+if (unprovenAllowlist.length > 0) {
+  log.error(
+    'ALLOWLIST entries whose duplication is not provably forced ' +
+      '(mutually exclusive ranges or an unsatisfiable resolved version) - ' +
+      'dedupe or drop the entry:',
+  );
+  for (const name of unprovenAllowlist) log.error(`  ${name}`);
+}
 if (unused.length > 0) {
   log.error(
     `Stale ALLOWLIST entries (no longer duplicated - remove them): ${unused.join(', ')}`,
   );
 }
-if (violations.length > 0 || unused.length > 0) process.exit(1);
+if (violations.length > 0 || unprovenAllowlist.length > 0 || unused.length > 0) {
+  process.exit(1);
+}
 log.info(
   `check-dependency-versions: clean (${shared.size} shared deps checked)`,
 );

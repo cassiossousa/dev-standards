@@ -97,6 +97,7 @@ test('allowlist accepts a justified entry and fails on empty reason', () => {
       {
         path: 'apps/demo/src/feature/',
         reason: 'generated wrapper, logic tested upstream',
+        category: 'covered-elsewhere',
       },
     ]),
   });
@@ -106,12 +107,16 @@ test('allowlist accepts a justified entry and fails on empty reason', () => {
   const badRoot = makeRepo(v1, files);
   writeTree(badRoot, {
     '.regression-gate-allowlist.json': JSON.stringify([
-      { path: 'apps/demo/src/feature/widget.ts', reason: '   ' },
+      {
+        path: 'apps/demo/src/feature/widget.ts',
+        reason: '   ',
+        category: 'covered-elsewhere',
+      },
     ]),
   });
   const bad = runScript(badRoot, SCRIPT);
   assert.equal(bad.status, 1);
-  assert.match(bad.stderr, /non-empty "path" and "reason"/);
+  assert.match(bad.stderr, /non-empty "path", "reason", and "category"/);
 });
 
 test('diff-coverage-scoped entry does not exempt test-mapping', () => {
@@ -126,6 +131,7 @@ test('diff-coverage-scoped entry does not exempt test-mapping', () => {
         path: target,
         reason: 'no diff-coverage artifact can include this helper',
         scope: 'diff-coverage',
+        category: 'covered-elsewhere',
       },
     ]),
   });
@@ -145,7 +151,11 @@ test('stale allowlist entries warn but do not fail', () => {
   );
   writeTree(root, {
     '.regression-gate-allowlist.json': JSON.stringify([
-      { path: 'scripts/long-gone.mjs', reason: 'historical entry' },
+      {
+        path: 'scripts/long-gone.mjs',
+        reason: 'historical entry',
+        category: 'covered-elsewhere',
+      },
     ]),
   });
   const result = runScript(root, SCRIPT);

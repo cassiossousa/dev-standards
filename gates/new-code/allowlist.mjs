@@ -4,6 +4,16 @@ import path from 'node:path';
 
 const ALLOWLIST_NAME = '.regression-gate-allowlist.json';
 const ALLOWLIST_SCOPES = ['diff-coverage', 'test-mapping'];
+// Machine-checkable exemption classes. check-regression-allowlist.mjs is the
+// single deterministic gate that proves every entry's category - entries
+// never carry per-file proofs.
+export const ALLOWLIST_CATEGORIES = [
+  'covered-elsewhere',
+  'entrypoint',
+  'manual-ops',
+  'types-only',
+  'verify-step',
+];
 
 export function allowlistMatches(target, entryPath) {
   return (
@@ -43,7 +53,7 @@ export function parseAllowlist(root, allowlistPath = null) {
 }
 
 function allowlistEntryError(index) {
-  return `${ALLOWLIST_NAME}: entry ${index} needs non-empty "path" and "reason"`;
+  return `${ALLOWLIST_NAME}: entry ${index} needs non-empty "path", "reason", and "category"`;
 }
 
 function isNonEmptyString(value) {
@@ -59,17 +69,32 @@ function scopeError(scope, index) {
   return `${ALLOWLIST_NAME}: entry ${index} has invalid "scope" (expected "diff-coverage" or "test-mapping")`;
 }
 
+function categoryError(category, index) {
+  if (ALLOWLIST_CATEGORIES.includes(category)) return null;
+  return `${ALLOWLIST_NAME}: entry ${index} has invalid "category" (expected one of: ${ALLOWLIST_CATEGORIES.join(', ')})`;
+}
+
 function allowlistEntry(item, index) {
   if (!isRecord(item)) return { error: allowlistEntryError(index) };
-  if (!isNonEmptyString(item.path) || !isNonEmptyString(item.reason)) {
+  if (
+    !isNonEmptyString(item.path) ||
+    !isNonEmptyString(item.reason) ||
+    !isNonEmptyString(item.category)
+  ) {
     return { error: allowlistEntryError(index) };
   }
   const invalidScope = scopeError(item.scope, index);
   if (invalidScope !== null) return { error: invalidScope };
+  const invalidCategory = categoryError(item.category, index);
+  if (invalidCategory !== null) return { error: invalidCategory };
 
   const entryPath = item.path;
   const reason = item.reason;
-  const entry = { path: entryPath.trim(), reason: reason.trim() };
+  const entry = {
+    path: entryPath.trim(),
+    reason: reason.trim(),
+    category: item.category,
+  };
   if (item.scope !== undefined) entry.scope = item.scope;
   return { entry };
 }
