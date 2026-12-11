@@ -25,7 +25,6 @@
 // Stryker ran, so an absent artifact means the wiring is broken, not that
 // there is nothing to check.
 import { existsSync, readFileSync } from 'node:fs';
-import path from 'node:path';
 import { createLogger } from './logger.mjs';
 import { argValue, invokedAsScript } from './script-cli.mjs';
 
@@ -142,7 +141,9 @@ export function run({ logStream } = {}) {
     return 1;
   }
   if (!Number.isFinite(minScore) || !Number.isFinite(minMutants)) {
-    out.error('check-mutation-floor: --min-score/--min-mutants must be numbers.');
+    out.error(
+      'check-mutation-floor: --min-score/--min-mutants must be numbers.',
+    );
     return 1;
   }
   if (!existsSync(reportPath)) {

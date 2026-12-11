@@ -22,9 +22,9 @@ function mutant(status) {
 function reportOf(entries) {
   return {
     files: Object.fromEntries(
-      Object.entries(entries).map(([file, statuses]) => [
+      Object.entries(entries).map(([file, fileStatuses]) => [
         file,
-        { mutants: statuses.map(mutant) },
+        { mutants: fileStatuses.map(mutant) },
       ]),
     ),
   };
@@ -58,6 +58,30 @@ function collectingLogger() {
   };
 }
 
+// Writes `report` (object -> JSON, string -> verbatim, undefined -> no
+// file) into a tmp dir, runs the gate with --report plus `args`, and
+// returns { code, log }.
+function runWithReport({ report, args = [], log = collectingLogger() }) {
+  const dir = mkdtempSync(path.join(tmpdir(), 'mut-floor-'));
+  try {
+    let reportPath;
+    if (report !== undefined) {
+      reportPath = path.join(dir, 'mutation.json');
+      writeFileSync(
+        reportPath,
+        typeof report === 'string' ? report : JSON.stringify(report),
+      );
+    }
+    const code = withArgv(
+      ['--report', reportPath ?? path.join(dir, 'absent.json'), ...args],
+      () => run({ logStream: log }),
+    );
+    return { code, log };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 test('normalizePath strips Windows separators and ./ prefix', () => {
   assert.equal(normalizePath('src\\app\\x.ts'), 'src/app/x.ts');
   assert.equal(normalizePath('./src/x.ts'), 'src/x.ts');
@@ -72,7 +96,7 @@ test('scoreMutants: Killed and Timeout count, Ignored excluded', () => {
   ]);
   assert.equal(killed, 2);
   assert.equal(total, 3);
-  assert.equal(score, (200 / 3));
+  assert.equal(score, 200 / 3);
 });
 
 test('scoreMutants: empty counted set scores 100', () => {
@@ -143,70 +167,40 @@ test('evaluateFloor: suffix-matches report keys with a root prefix', () => {
 });
 
 test('run: missing report fails loudly', () => {
-  const log = collectingLogger();
-  const dir = mkdtempSync(path.join(tmpdir(), 'mut-floor-'));
-  try {
-    const code = withArgv(
-      ['--report', path.join(dir, 'nope.json'), '--targets', 'src/a.ts'],
-      () => run({ logStream: log }),
-    );
-    assert.equal(code, 1);
-    assert.match(log.lines.error.join('\n'), /report not found/);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  const { code, log } = runWithReport({
+    args: ['--targets', 'src/a.ts'],
+  });
+  assert.equal(code, 1);
+  assert.match(log.lines.error.join('\n'), /report not found/);
 });
 
 test('run: malformed report JSON fails', () => {
-  const log = collectingLogger();
-  const dir = mkdtempSync(path.join(tmpdir(), 'mut-floor-'));
-  try {
-    const reportPath = path.join(dir, 'mutation.json');
-    writeFileSync(reportPath, 'not json');
-    const code = withArgv(
-      ['--report', reportPath, '--targets', 'src/a.ts'],
-      () => run({ logStream: log }),
-    );
-    assert.equal(code, 1);
-    assert.match(log.lines.error.join('\n'), /cannot parse/);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  const { code, log } = runWithReport({
+    report: 'not json',
+    args: ['--targets', 'src/a.ts'],
+  });
+  assert.equal(code, 1);
+  assert.match(log.lines.error.join('\n'), /cannot parse/);
 });
 
 test('run: end-to-end pass and fail against a fixture report', () => {
-  const log = collectingLogger();
-  const dir = mkdtempSync(path.join(tmpdir(), 'mut-floor-'));
-  try {
-    const reportPath = path.join(dir, 'mutation.json');
-    writeFileSync(
-      reportPath,
-      JSON.stringify(
-        reportOf({
-          'src/good.ts': statuses(10, 0),
-          'src/bad.ts': statuses(2, 8),
-        }),
-      ),
-    );
-    const code = withArgv(
-      [
-        '--report',
-        reportPath,
-        '--targets',
-        'src/good.ts,src/bad.ts',
-        '--min-score',
-        '80',
-        '--min-mutants',
-        '10',
-      ],
-      () => run({ logStream: log }),
-    );
-    assert.equal(code, 1);
-    assert.match(log.lines.warn.join('\n'), /src\/bad\.ts: 20\.0%/);
-    assert.match(log.lines.error.join('\n'), /FAIL: changed files/);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  const { code, log } = runWithReport({
+    report: reportOf({
+      'src/good.ts': statuses(10, 0),
+      'src/bad.ts': statuses(2, 8),
+    }),
+    args: [
+      '--targets',
+      'src/good.ts,src/bad.ts',
+      '--min-score',
+      '80',
+      '--min-mutants',
+      '10',
+    ],
+  });
+  assert.equal(code, 1);
+  assert.match(log.lines.warn.join('\n'), /src\/bad\.ts: 20\.0%/);
+  assert.match(log.lines.error.join('\n'), /FAIL: changed files/);
 });
 
 test('run: usage error without --report or --targets', () => {
