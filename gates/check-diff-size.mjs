@@ -15,6 +15,7 @@
 // --marker <string>`; `--root <dir>` points the gate at a fixture tree in specs.
 import { execFileSync } from 'node:child_process';
 import { gateConfig } from './gate-config.mjs';
+import { gitEnv } from './git-env.mjs';
 import { createLogger } from './logger.mjs';
 import { resolveRootArg } from './repo-root.mjs';
 import { invokedAsScript } from './script-cli.mjs';
@@ -55,6 +56,7 @@ function git(root, args) {
     cwd: root,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
+    env: gitEnv(),
   }).trim();
 }
 

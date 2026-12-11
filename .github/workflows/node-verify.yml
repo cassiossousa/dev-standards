@@ -9,7 +9,7 @@ on:
   workflow_call:
     inputs:
       verify-command:
-        description: Shell command that runs the repo's full local gate (e.g. `npm run verify`)
+        description: Shell command that runs the repo's full local gate (e.g. `npm run verify-all`)
         required: true
         type: string
       node-version:

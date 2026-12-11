@@ -11,7 +11,10 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { gitEnv } from './git-env.mjs';
 import { ROOT } from './repo-root.mjs';
+
+export { gitEnv };
 
 // Specs pass consumer-relative script paths ('scripts/check-x.mjs'). Inside
 // dev-standards those files live under gates/ instead - resolve whichever
@@ -43,7 +46,7 @@ export function runScript(root, scriptRelPath, extraArgs = []) {
   return spawnSync(
     process.execPath,
     [scriptFsPath(scriptRelPath), '--root', root, ...extraArgs],
-    { encoding: 'utf8' },
+    { encoding: 'utf8', env: gitEnv() },
   );
 }
 
@@ -53,6 +56,7 @@ export function runRepoScript(scriptRelPath, args = [], options = {}) {
   return spawnSync(process.execPath, [scriptFsPath(scriptRelPath), ...args], {
     cwd: options.cwd ?? ROOT,
     encoding: 'utf8',
+    env: gitEnv(),
   });
 }
 
@@ -63,7 +67,11 @@ export function runGateOnTree(prefix, scriptRelPath, files) {
 }
 
 export function git(root, args) {
-  execFileSync('git', args, { cwd: root, stdio: 'ignore' });
+  execFileSync('git', args, {
+    cwd: root,
+    stdio: 'ignore',
+    env: gitEnv(),
+  });
 }
 
 // Tmp dir + `git init` + written files + `git add -A`, for specs whose gate
@@ -106,7 +114,7 @@ export function runHookProcess(scriptPath, payload, env = {}) {
   const res = spawnSync(process.execPath, [scriptPath], {
     input: typeof payload === 'string' ? payload : JSON.stringify(payload),
     encoding: 'utf8',
-    env: { ...process.env, ...env },
+    env: gitEnv({ ...process.env, ...env }),
     timeout: 15000,
   });
   return {

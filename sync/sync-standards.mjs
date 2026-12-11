@@ -336,10 +336,24 @@ export function renderAgentsMd(content, config, submoduleDir) {
   return rendered;
 }
 
+// Git hook environments (pre-push, pre-commit) export GIT_DIR,
+// GIT_INDEX_FILE, GIT_QUARANTINE_PATH and friends pointing at the
+// caller's repo. Child git commands must not inherit them - fixture
+// repos and submodule rev-parses would resolve against the wrong
+// repository and report phantom pin drift.
+export function gitEnv() {
+  const env = { ...process.env };
+  for (const key of Object.keys(env)) {
+    if (key.startsWith('GIT_')) delete env[key];
+  }
+  return env;
+}
+
 function submoduleSha(root, config) {
   const submoduleDir = path.join(root, config.submodulePath);
   const result = spawnSync('git', ['-C', submoduleDir, 'rev-parse', 'HEAD'], {
     encoding: 'utf8',
+    env: gitEnv(),
   });
   if (result.status !== 0) {
     fail(

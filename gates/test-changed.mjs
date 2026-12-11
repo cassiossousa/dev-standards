@@ -3,6 +3,7 @@ import { existsSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gateConfig } from './gate-config.mjs';
+import { gitEnv } from './git-env.mjs';
 import { createLogger } from './logger.mjs';
 
 // Dev accelerator, NOT a gate: runs only the Jest specs related to the
@@ -33,6 +34,7 @@ function git(args) {
     cwd: ROOT,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'inherit'],
+    env: gitEnv(),
   });
 }
 

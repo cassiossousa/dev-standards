@@ -12,6 +12,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
+import { gitEnv } from './git-env.mjs';
 
 const WRITE_TOOLS = new Set(['write', 'edit', 'apply_patch', 'notebook_edit']);
 
@@ -32,6 +33,7 @@ function git(args) {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
       timeout: 5000,
+      env: gitEnv(),
     }).trim();
   } catch {
     return null;

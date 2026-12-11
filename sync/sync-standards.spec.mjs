@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import {
   apply,
   check,
+  gitEnv,
   loadConfig,
   renderAgentsMd,
   safeRelPath,
@@ -22,7 +23,10 @@ import {
 let root;
 
 function git(args) {
-  const result = spawnSync('git', args, { encoding: 'utf8' });
+  const result = spawnSync('git', args, {
+    encoding: 'utf8',
+    env: gitEnv(),
+  });
   assert.equal(
     result.status,
     0,
@@ -96,6 +100,15 @@ beforeEach(() => {
 
 afterEach(() => {
   rmSync(root, { recursive: true, force: true });
+});
+
+describe('gitEnv', () => {
+  it('strips GIT_* hook variables so child git resolves the right repo', () => {
+    const env = gitEnv();
+    for (const key of Object.keys(env)) {
+      assert.ok(!key.startsWith('GIT_'), `${key} leaked into git env`);
+    }
+  });
 });
 
 describe('safeRelPath', () => {
