@@ -172,6 +172,14 @@
           "to": "scripts/check-mutation-floor.spec.mjs"
         },
         {
+          "from": "gates/check-regression-guards.mjs",
+          "to": "scripts/check-regression-guards.mjs"
+        },
+        {
+          "from": "gates/check-regression-guards.spec.mjs",
+          "to": "scripts/check-regression-guards.spec.mjs"
+        },
+        {
           "from": "gates/confirm-allowlist.mjs",
           "to": "scripts/confirm-allowlist.mjs"
         },
