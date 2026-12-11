@@ -22,6 +22,7 @@
           "check-diff-size",
           "check-duplicate-code",
           "check-environment-variables",
+          "check-gate-specs",
           "confirm-allowlist",
           "check-script-orchestration",
           "check-supply-chain",
@@ -34,6 +35,7 @@
           "check-ascii",
           "check-data-literals",
           "check-prettier",
+          "check-gate-specs",
           "confirm-allowlist",
           "check-script-orchestration",
           "check-supply-chain"

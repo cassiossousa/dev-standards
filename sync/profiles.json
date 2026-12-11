@@ -165,6 +165,14 @@
           "to": "scripts/check-gate-lib.spec.mjs"
         },
         {
+          "from": "gates/check-gate-specs.mjs",
+          "to": "scripts/check-gate-specs.mjs"
+        },
+        {
+          "from": "gates/check-gate-specs.spec.mjs",
+          "to": "scripts/check-gate-specs.spec.mjs"
+        },
+        {
           "from": "gates/check-mutation-floor.mjs",
           "to": "scripts/check-mutation-floor.mjs"
         },
