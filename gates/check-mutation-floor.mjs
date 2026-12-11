@@ -80,6 +80,25 @@ function findFile(index, target) {
   return undefined;
 }
 
+// Actionable detail for the mutants that hurt a file's score: surviving
+// mutants mean tests let a bug through; NoCoverage mutants mean no test
+// reaches the line at all. Both are listed on failure so the fix is
+// obvious - assert the behavior or delete the dead branch.
+function mutantDetail(mutant) {
+  return {
+    line: mutant.location?.start?.line ?? null,
+    mutator: mutant.mutatorName ?? 'unknown',
+    replacement: mutant.replacement ?? '',
+  };
+}
+
+function mutantsWithStatus(entry, status) {
+  return (entry.mutants ?? [])
+    .filter((m) => m.status === status)
+    .map(mutantDetail)
+    .filter((m) => m.line !== null || m.mutator !== 'unknown');
+}
+
 export function evaluateFloor({ report, targets, minScore, minMutants }) {
   const index = reportIndex(report);
   const results = [];
@@ -102,6 +121,8 @@ export function evaluateFloor({ report, targets, minScore, minMutants }) {
       score,
       killed,
       total,
+      survivors: pass ? [] : mutantsWithStatus(entry, 'Survived'),
+      noCoverage: pass ? [] : mutantsWithStatus(entry, 'NoCoverage'),
     });
   }
   return results;
@@ -172,6 +193,14 @@ export function run({ logStream } = {}) {
       `  ${r.target}: ${r.score.toFixed(1)}% ` +
         `(${r.killed}/${r.total} mutants killed) < floor ${minScore}%`,
     );
+    for (const m of r.survivors ?? []) {
+      out.warn(`    L${m.line ?? '?'} [${m.mutator}] -> "${m.replacement}"`);
+    }
+    for (const m of r.noCoverage ?? []) {
+      out.warn(
+        `    L${m.line ?? '?'} [${m.mutator}] -> "${m.replacement}" (no coverage)`,
+      );
+    }
   }
   out.info(
     `Mutation floor: ${results.length - failures.length - exempt.length - absent.length} passed, ` +

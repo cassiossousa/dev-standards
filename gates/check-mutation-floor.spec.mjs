@@ -203,6 +203,40 @@ test('run: end-to-end pass and fail against a fixture report', () => {
   assert.match(log.lines.error.join('\n'), /FAIL: changed files/);
 });
 
+test('run: failures list surviving and uncovered mutant details', () => {
+  const report = {
+    files: {
+      'src/bad.ts': {
+        mutants: [
+          ...Array.from({ length: 5 }, () => ({ status: 'Killed' })),
+          {
+            status: 'Survived',
+            mutatorName: 'ConditionalExpression',
+            replacement: 'true',
+            location: { start: { line: 42 } },
+          },
+          {
+            status: 'NoCoverage',
+            mutatorName: 'StringLiteral',
+            replacement: '""',
+            location: { start: { line: 77 } },
+          },
+          ...Array.from({ length: 3 }, () => ({ status: 'Survived' })),
+        ],
+      },
+    },
+  };
+  const { code, log } = runWithReport({
+    report,
+    args: ['--targets', 'src/bad.ts', '--min-mutants', '10'],
+  });
+  assert.equal(code, 1);
+  const warn = log.lines.warn.join('\n');
+  assert.match(warn, /src\/bad\.ts: 50\.0%/);
+  assert.match(warn, /L42 \[ConditionalExpression\] -> "true"/);
+  assert.match(warn, /L77 \[StringLiteral\].*\(no coverage\)/);
+});
+
 test('run: usage error without --report or --targets', () => {
   const log = collectingLogger();
   const code = withArgv([], () => run({ logStream: log }));
