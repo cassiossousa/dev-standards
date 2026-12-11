@@ -14,6 +14,7 @@ import { resolveRootArg, workspaceDirs } from './repo-root.mjs';
 //   dirs:        top-level scan dirs (default: career-hub monorepo layout)
 //   configFiles: workspace-root config file names added to the scan
 //   ignore:      extra jscpd --ignore patterns (generated artifacts etc.)
+//   ignorePatterns: extra jscpd --ignore-pattern regexes (code-level)
 // Requires jscpd as a consumer devDependency.
 
 const log = createLogger('check-duplicate-code');
@@ -46,6 +47,22 @@ const IGNORES = [
   ...DEFAULT_IGNORES,
   ...(Array.isArray(configured.ignore)
     ? configured.ignore.filter((f) => typeof f === 'string')
+    : []),
+];
+
+// Import statements are boilerplate - every sibling file repeats them and
+// jscpd counts tokens, not semantics, so shared import blocks clone-flag
+// constantly. Non-star imports and side-effect imports are excluded from
+// detection; `import * as ns` stays counted because namespace imports are
+// rare enough to be worth reviewing. Rust-regex flavor: no look-around.
+const DEFAULT_IGNORE_PATTERNS = [
+  String.raw`import\s[^*][^;]*from\s*['"][^'"]*['"]`,
+  String.raw`import\s['"][^'"]*['"]`,
+];
+const IGNORE_PATTERNS = [
+  ...DEFAULT_IGNORE_PATTERNS,
+  ...(Array.isArray(configured.ignorePatterns)
+    ? configured.ignorePatterns.filter((f) => typeof f === 'string')
     : []),
 ];
 
@@ -89,6 +106,8 @@ function main() {
       '5',
       '--min-tokens',
       '40',
+      '--ignore-pattern',
+      IGNORE_PATTERNS.join(','),
       ...IGNORES.flatMap((pattern) => ['--ignore', pattern]),
       '--reporters',
       'console',
