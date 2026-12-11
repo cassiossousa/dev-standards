@@ -56,8 +56,11 @@ consumers don't hand-pick dozens of `files[]` entries. Available profiles:
   your own gates; the engine runs whatever `gateConfig.verify.suites`
   declares.
 - `standard` — `minimal` plus every portable `check-*` gate, the
-  `new-code/` and diff-coverage machinery, agent guard/context hooks, and
-  `.devin/` hook registrations.
+  `new-code/` and diff-coverage machinery, agent guard/context hook
+  implementations, `.devin/config.json` permissions, and an inert
+  `.devin/hooks.v1.example.json` template. Hook *registration* is opt-in:
+  the sync engine never writes `.devin/hooks.v1.json` - a consumer that
+  wants the hooks copies the example into place itself.
 - `full` — `standard` plus the canonical `.agents/skills/` and
   `.agents/agents/` content.
 

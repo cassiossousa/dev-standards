@@ -246,7 +246,11 @@
           "from": "gates/context-hook-fixture.mjs",
           "to": "scripts/context-hook-fixture.mjs"
         },
-        { "from": "hooks/devin/config.json", "to": ".devin/config.json" }
+        { "from": "hooks/devin/config.json", "to": ".devin/config.json" },
+        {
+          "from": "hooks/devin/hooks.v1.example.json",
+          "to": ".devin/hooks.v1.example.json"
+        }
       ]
     },
     "full": {
