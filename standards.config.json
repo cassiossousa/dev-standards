@@ -12,6 +12,16 @@
         "sync"
       ]
     },
+    "gateProfiles": {
+      "exempt": [
+        "gates/check-gate-profiles.mjs",
+        "gates/check-gate-profiles.spec.mjs",
+        "gates/exemption-dogfood.spec.mjs",
+        "gates/package-manifest-paths.spec.mjs",
+        "gates/repo-root.spec.mjs",
+        "gates/vocabulary-ast.spec.mjs"
+      ]
+    },
     "verify": {
       "suites": {
         "all": [
@@ -22,6 +32,7 @@
           "check-diff-size",
           "check-duplicate-code",
           "check-environment-variables",
+          "check-gate-profiles",
           "check-gate-specs",
           "confirm-allowlist",
           "check-script-orchestration",
@@ -37,6 +48,7 @@
           "check-prettier",
           "check-gate-specs",
           "confirm-allowlist",
+          "check-gate-profiles",
           "check-script-orchestration",
           "check-supply-chain"
         ],
