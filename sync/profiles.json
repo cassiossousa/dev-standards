@@ -9,6 +9,7 @@
       { "from": "gates/walk.mjs", "to": "scripts/walk.mjs" },
       { "from": "gates/chunk-files.mjs", "to": "scripts/chunk-files.mjs" },
       { "from": "gates/gate-config.mjs", "to": "scripts/gate-config.mjs" },
+      { "from": "gates/git-env.mjs", "to": "scripts/git-env.mjs" },
       {
         "from": "gates/package-manifest-paths.mjs",
         "to": "scripts/package-manifest-paths.mjs"
