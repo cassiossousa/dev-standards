@@ -21,6 +21,7 @@ import {
   SCRIPT,
   unsurveyedFlagPath,
 } from './context-hook-fixture.mjs';
+import { gitEnv } from './spec-helpers.mjs';
 
 test('no-ops silently outside a context project', () => {
   const dir = makeProject({ withContext: false });
@@ -179,7 +180,7 @@ test('defers to global hook when DEVIN_CONTEXT_HOOK is unset and global config e
         session_id: 's1',
       }),
       encoding: 'utf8',
-      env,
+      env: gitEnv(env),
       timeout: 15000,
     });
     assert.equal(res.status, 0);

@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseHookStdout, runHookProcess } from './spec-helpers.mjs';
+import { gitEnv, parseHookStdout, runHookProcess } from './spec-helpers.mjs';
 
 export const SCRIPT = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -36,6 +36,7 @@ function git(dir, args) {
     cwd: dir,
     encoding: 'utf8',
     timeout: 15000,
+    env: gitEnv(),
   });
   if (res.status !== 0) {
     throw new Error(`git ${args.join(' ')} failed: ${res.stderr}`);

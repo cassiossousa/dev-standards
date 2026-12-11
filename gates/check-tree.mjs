@@ -29,6 +29,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { gitEnv } from './git-env.mjs';
 import { createLogger } from './logger.mjs';
 import { resolveRootArg } from './repo-root.mjs';
 import { invokedAsScript } from './script-cli.mjs';
@@ -152,7 +153,11 @@ export function partitionFiles(tracked, rules) {
 }
 
 function gitTrackedFiles(root) {
-  return execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' })
+  return execFileSync('git', ['ls-files'], {
+    cwd: root,
+    encoding: 'utf8',
+    env: gitEnv(),
+  })
     .split(/\r?\n/)
     .filter(Boolean);
 }
