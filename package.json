@@ -22,6 +22,7 @@
     "check-gate-specs": "node gates/check-gate-specs.mjs",
     "check-script-orchestration": "node gates/check-script-orchestration.mjs",
     "check-supply-chain": "node gates/check-supply-chain.mjs",
+    "check-test-only-exports": "node gates/check-test-only-exports.mjs",
     "check-tree": "node gates/check-tree.mjs",
     "check-vocabulary": "node gates/check-vocabulary.mjs",
     "check-prettier": "prettier --check .",

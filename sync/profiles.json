@@ -222,6 +222,14 @@
           "from": "gates/check-supply-chain.spec.mjs",
           "to": "scripts/check-supply-chain.spec.mjs"
         },
+        {
+          "from": "gates/check-test-only-exports.mjs",
+          "to": "scripts/check-test-only-exports.mjs"
+        },
+        {
+          "from": "gates/check-test-only-exports.spec.mjs",
+          "to": "scripts/check-test-only-exports.spec.mjs"
+        },
         { "from": "gates/check-tree.mjs", "to": "scripts/check-tree.mjs" },
         {
           "from": "gates/check-tree.spec.mjs",
