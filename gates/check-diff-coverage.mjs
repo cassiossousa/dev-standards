@@ -14,9 +14,6 @@
 // never reach this gate.
 //
 // Per changed target file:
-//   - allowlisted (`.regression-gate-allowlist.json`, scope
-//     "diff-coverage") -> skipped entirely; this is how entry points that
-//     coverage can never measure stay exempt.
 //   - apps/packages file with no istanbul entry -> skipped: jest
 //     collectCoverageFrom excludes it (entry points, test harnesses), so
 //     there is nothing to measure. No per-file test is demanded.
@@ -48,11 +45,6 @@ import {
 } from './diff-coverage-data.mjs';
 import { gateConfig } from './gate-config.mjs';
 import { createLogger } from './logger.mjs';
-import {
-  allowlistEntryAppliesTo,
-  allowlistMatches,
-  parseAllowlist,
-} from './new-code/allowlist.mjs';
 import { collectChangedFiles, resolveBase } from './new-code/changed-files.mjs';
 import { isTargetFile } from './new-code/targets.mjs';
 import { resolveRootArg } from './repo-root.mjs';
@@ -161,8 +153,8 @@ function compareSummary(rel, summary, baseEntry, epsilon, floors) {
 
 // changed: sorted repo-relative target files. Returns
 // { violations, checked, skipped } - skipped counts files excused by
-// coverage-excluded status or the allowlist.
-export function evaluate({ changed, root, istanbul, v8, baseline, entries }) {
+// coverage-excluded status.
+export function evaluate({ changed, root, istanbul, v8, baseline }) {
   const cfg = gateConfig(root).diffCoverage ?? {};
   const epsilon = cfg.epsilon ?? DEFAULT_EPSILON;
   const floors = cfg.floors ?? {};
@@ -171,16 +163,6 @@ export function evaluate({ changed, root, istanbul, v8, baseline, entries }) {
   let skipped = 0;
   for (const rel of changed) {
     if (!isTargetFile(rel, root)) continue;
-    if (
-      entries.some(
-        (entry) =>
-          allowlistEntryAppliesTo(entry, 'diff-coverage') &&
-          allowlistMatches(rel, entry.path),
-      )
-    ) {
-      skipped += 1;
-      continue;
-    }
     const summary = summaryFor(rel, istanbul, v8);
     if (!summary) {
       if (isV8Domain(rel)) {
@@ -309,11 +291,6 @@ export function run(root, { baseRef = null, update = false } = {}) {
     );
     return 0;
   }
-  const { entries, errors } = parseAllowlist(root);
-  if (errors.length > 0) {
-    for (const error of errors) log.error(error);
-    return 1;
-  }
   const changed = collectChangedFiles(root, base).filter((rel) =>
     isTargetFile(rel, root),
   );
@@ -328,7 +305,6 @@ export function run(root, { baseRef = null, update = false } = {}) {
     istanbul: artifacts.istanbul,
     v8: artifacts.v8,
     baseline,
-    entries,
   });
   return report(result, baselineRel);
 }

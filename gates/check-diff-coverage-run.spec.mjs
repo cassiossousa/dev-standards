@@ -105,24 +105,6 @@ test('run excuses istanbul-excluded files but fails V8 files with no data', () =
   assert.equal(run(noV8, { baseRef: 'HEAD~1' }), 1);
 });
 
-test('run honors diff-coverage allowlist entries', () => {
-  const root = failingRepo();
-  writeTree(root, {
-    '.regression-gate-allowlist.json': JSON.stringify([
-      {
-        path: A_TS,
-        reason: 'entry point cannot be measured',
-        category: 'entrypoint',
-        scope: 'diff-coverage',
-      },
-    ]),
-  });
-  // Allowlist written post-commit: collectChangedFiles diffs base...HEAD
-  // plus working tree, so the uncommitted allowlist file itself is not a
-  // target; the gate reads it from disk.
-  assert.equal(run(root, { baseRef: 'HEAD~1' }), 0);
-});
-
 test('run covers scripts targets through the V8 artifact path', () => {
   const root = makeV8Repo({
     baseline: {
