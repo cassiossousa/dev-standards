@@ -105,8 +105,8 @@ test('type-only export used only by specs warns but does not fail', () => {
       "import type { Shape } from './feature';\nconst s: Shape = { x: 1 };\n",
   });
   expectGateOk(result);
-  assert.match(result.stderr, /type-only export\(s\)/);
-  assert.match(result.stderr, /feature\.ts: export 'Shape'/);
+  assert.match(result.stderr, /non-blocking finding/);
+  assert.match(result.stderr, /feature\.ts: export 'Shape'.*type-only/);
 });
 
 test('pass: _testOnly-prefixed export used only by specs', () => {
@@ -128,9 +128,20 @@ test('pass: @testOnly JSDoc export used only by specs', () => {
   expectGateOk(result);
 });
 
-test('pass: @internal JSDoc export used only by specs', () => {
+test('warn: @internal export consumed only by tests', () => {
   const result = runGate({
     [PROD]: '/** @internal package seam */\nexport const seam = 1;\n',
+    [SPEC]: "import { seam } from './feature';\nconsole.log(seam);\n",
+  });
+  expectGateOk(result);
+  assert.match(result.stderr, /internal consumed only by tests/);
+});
+
+test('pass: @internal export consumed by production and tests', () => {
+  const result = runGate({
+    [PROD]: '/** @internal package seam */\nexport const seam = 1;\n',
+    'apps/demo/src/consumer.ts':
+      "import { seam } from './feature';\nconsole.log(seam);\n",
     [SPEC]: "import { seam } from './feature';\nconsole.log(seam);\n",
   });
   expectGateOk(result);

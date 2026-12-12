@@ -30,12 +30,16 @@ const log = createLogger('check-test-only-exports');
 //                                route lists specs must import)
 //   testOnlyExports.reportOnly   print violations, exit 0 (adoption ramp)
 //
-// Marker discipline (big-tech convention, see plan appendix): an export
-// named `_testOnly*` or carrying `@testOnly`/`@internal` JSDoc is a
-// DECLARED test-facing contract - allowed, but importing it from
-// production is itself a violation (the marker must stay accurate, like
-// @ts-expect-error). Type-only exports report as warnings, not errors -
-// they cost nothing at runtime and knip owns dead-type detection.
+// Marker discipline (big-tech convention, see plan appendix): two
+// distinct markers, not synonyms -
+//   `_testOnly*` name or `@testOnly` JSDoc: declared TEST-facing symbol.
+//     Specs may import it; a production import is itself a violation
+//     (the marker must stay accurate, like @ts-expect-error).
+//   `@internal` JSDoc: package-internal API (TSDoc semantics). Production
+//     and test imports are both fine; when ONLY tests consume it the gate
+//     warns - it may be a genuine internal contract or a leak.
+// Type-only exports also report as warnings - they cost nothing at
+// runtime and knip owns dead-type detection.
 
 const cfg = gateConfig().testOnlyExports ?? {};
 const SCOPE_GROUPS = Array.isArray(cfg.scope)
@@ -232,25 +236,26 @@ function hasModifier(node, kind) {
   );
 }
 
-// `@testOnly` / `@internal` JSDoc declares an export as test-facing or
-// package-internal - the deterministic escape hatch that stays gated.
-function hasVisibilityTag(node) {
+// `@testOnly` / `@internal` JSDoc declares export visibility intent.
+// Returns 'testOnly' | 'internal' | null; testOnly wins when both appear.
+function visibilityTag(node) {
+  let found = null;
   for (const c of ts.getJSDocCommentsAndTags(node)) {
     if (!ts.isJSDoc(c) || !c.tags) continue;
     for (const tag of c.tags) {
       const t = tag.tagName?.text?.toLowerCase();
-      if (t === 'testonly' || t === 'internal') return true;
+      if (t === 'testonly') return 'testOnly';
+      if (t === 'internal') found = 'internal';
     }
   }
-  return false;
+  return found;
 }
 
-// Returns { imports, exportEdges, starSpecs, exports, marked, typeOnly }.
+// Returns { imports, exportEdges, starSpecs, exports, markers, typeOnly }.
 // exports maps exportedName -> localName (string) or null when the export
 // does not alias a local binding (declarations, `export =`).
-// marked = declared test-facing (`_testOnly*` name or @testOnly/@internal
-// JSDoc); typeOnly = compile-time-only export (interface, type alias,
-// `export type`).
+// markers maps exportedName -> 'testOnly' | 'internal'; typeOnly =
+// compile-time-only export (interface, type alias, `export type`).
 function analyzeFile(file, rel) {
   const text = readFileSync(file, 'utf8');
   const sf = ts.createSourceFile(
@@ -264,7 +269,7 @@ function analyzeFile(file, rel) {
   const exportEdges = [];
   const starSpecs = [];
   const exports = new Map();
-  const marked = new Set();
+  const markers = new Map();
   const typeOnly = new Set();
 
   const addExport = (exported, local, kind = 'value') => {
@@ -302,9 +307,10 @@ function analyzeFile(file, rel) {
       continue;
     }
 
-    const stmtMarked = hasVisibilityTag(st);
+    const stmtMarker = visibilityTag(st);
     const note = (exported, kind = 'value') => {
-      if (stmtMarked || exported.startsWith('_testOnly')) marked.add(exported);
+      const m = exported.startsWith('_testOnly') ? 'testOnly' : stmtMarker;
+      if (m) markers.set(exported, m);
       if (kind === 'type') typeOnly.add(exported);
     };
 
@@ -396,7 +402,7 @@ function analyzeFile(file, rel) {
   };
   visit(sf);
 
-  return { imports, exportEdges, starSpecs, exports, marked, typeOnly };
+  return { imports, exportEdges, starSpecs, exports, markers, typeOnly };
 }
 
 // ---------- graph ----------
@@ -564,22 +570,28 @@ for (const meta of files.values()) {
   for (const name of exportNamesOf(meta)) {
     if (ALLOW.has(`${meta.rel}::${name}`)) continue;
     const key = KEY(meta.file, name);
-    const marked = meta.info.marked.has(name);
+    const marker = meta.info.markers.get(name);
     const testers = [...(testImporters.get(key) ?? [])].slice(0, 3);
     if (prodUsed.has(key)) {
-      // Declared test-facing but production-reachable: the marker lied.
-      if (marked) {
+      // @testOnly declared but production-reachable: the marker lied.
+      // @internal is package API - production consumers are expected.
+      if (marker === 'testOnly') {
         errors.push({ rel: meta.rel, name, testers, lied: true });
       }
       continue;
     }
-    if (marked) continue;
+    if (marker === 'testOnly') continue;
     const colocated =
       testers.length > 0 &&
       testers.every((t) => posixDirname(t) === posixDirname(meta.rel));
     const entry = { rel: meta.rel, name, testers, colocated };
-    if (meta.info.typeOnly.has(name)) warnings.push(entry);
-    else errors.push(entry);
+    if (marker === 'internal') {
+      warnings.push({ ...entry, why: 'internal consumed only by tests' });
+    } else if (meta.info.typeOnly.has(name)) {
+      warnings.push({ ...entry, why: 'type-only' });
+    } else {
+      errors.push(entry);
+    }
   }
 }
 
@@ -590,6 +602,7 @@ const report = (list, stream) => {
     const tags = [
       v.lied ? 'marked test-only but production-reachable' : null,
       v.colocated ? 'colocated' : null,
+      v.why ?? null,
     ]
       .filter(Boolean)
       .join(', ');
@@ -606,9 +619,7 @@ if (errors.length > 0 || warnings.length > 0) {
     report(errors, (m) => log.error(m));
   }
   if (warnings.length > 0) {
-    log.warn(
-      `\n${warnings.length} type-only export(s) reachable only from test files (warning):`,
-    );
+    log.warn(`\n${warnings.length} non-blocking finding(s) (warning):`);
     report(warnings, (m) => log.warn(m));
   }
   log.error(
