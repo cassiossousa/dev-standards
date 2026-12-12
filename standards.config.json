@@ -36,8 +36,8 @@
           "check-gate-specs",
           "confirm-allowlist",
           "check-script-orchestration",
+          "check-single-use-files",
           "check-supply-chain",
-          "check-test-only-exports",
           "check-tree",
           "check-vocabulary",
           "check-prettier"
@@ -51,8 +51,8 @@
           "confirm-allowlist",
           "check-gate-profiles",
           "check-script-orchestration",
-          "check-supply-chain",
-          "check-test-only-exports"
+          "check-single-use-files",
+          "check-supply-chain"
         ],
         "agent": ["check-ascii", "check-data-literals", "confirm-allowlist"]
       }
