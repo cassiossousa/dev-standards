@@ -81,15 +81,9 @@ fails loudly. If you vendor the husky hooks, `.husky/pre-commit` calls
 
 ## 4a. Exemptions are proven, not trusted
 
-Every allowlist/exception mechanism is backed by one deterministic gate per
+Every exemption mechanism is backed by one deterministic gate per
 category — a `reason` string is documentation, never proof:
 
-- `.regression-gate-allowlist.json` entries require a `category`
-  (`entrypoint` — the only live category); `confirm-allowlist.mjs`
-  mechanically proves each one (an index.html/package.json entry
-  reference). Stale entries fail. The retired `covered-elsewhere`
-  category was removed with the test-mapping gate — every other target
-  must produce real coverage data.
 - `gateConfig.dependencyVersions.allowlist` entries are proven inline by
   `check-dependency-versions.mjs`: duplication must be forced by mutually
   exclusive declared ranges or an unsatisfiable resolved version.
@@ -120,10 +114,10 @@ pre-commit/pre-push) and enforces "coverage never goes down" instead of
   `gateConfig.diffCoverage.floors[<area>]` (fallback 80/80).
 - Files jest `collectCoverageFrom` excludes produce no istanbul entry and
   are skipped silently — no per-file test is demanded. `scripts/` files
-  with no V8 entry DO fail (nothing executed them).
-- `.regression-gate-allowlist.json` scope `"diff-coverage"` excuses a
-  file entirely (category `entrypoint`) — use it for bootstrap files
-  coverage can never measure.
+  with no V8 entry DO fail (nothing executed them). There is no
+  per-file exemption store: entry points that coverage can never measure
+  belong in `collectCoverageFrom` exclusions, which this skip already
+  honors.
 
 Wire-up: add the step to suite `all` with `dependsOn` on every coverage
 producer (jest `--coverage` steps + `run-scripts-coverage`), commit a
@@ -134,9 +128,9 @@ producer (jest `--coverage` steps + `run-scripts-coverage`), commit a
 
 **Migration from check-new-code-tests:** remove the gate from
 `gateConfig.verify.suites`, `package.json` scripts, pre-push gate lists,
-and `gateConfig.scriptOrchestration.singleProcessGates`; delete
-`covered-elsewhere` allowlist entries (the category no longer exists);
-re-scope `test-mapping` entries to `diff-coverage` or drop them; run
+and `gateConfig.scriptOrchestration.singleProcessGates`; delete any
+`.regression-gate-allowlist.json` (the file-based exemption store was
+removed — coverage-excluded files skip automatically); run
 `sync apply --prune` to delete the orphaned `scripts/new-code/*` files.
 
 ## 5. Wire CI to the reusable workflows

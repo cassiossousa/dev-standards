@@ -1,9 +1,8 @@
 // Shared filesystem/config helpers for the repo-level exemption proof
-// gate confirm-allowlist (allowlist + gateConfig proofs). Kept in one
-// module so the proofs cannot drift into clones of each other.
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+// gate confirm-allowlist (gateConfig proofs). Kept in one module so the
+// proofs cannot drift into clones of each other.
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { isExemptPath } from './new-code/targets.mjs';
 import { packageManifestPaths } from './package-manifest-paths.mjs';
 
 export function normalizeRelPath(p) {
@@ -16,33 +15,6 @@ export function readJsonSafe(root, rel) {
   } catch {
     return null;
   }
-}
-
-// Recursive file walk under one repo-relative dir. Exempt-path dirs are
-// pruned - used for "files an allowlist entry claims" expansion where
-// generated/e2e/docs trees must not count.
-export function listFilesUnder(root, relDir) {
-  const out = [];
-  const base = path.join(root, relDir.replace(/\/$/, ''));
-  const walk = (dir) => {
-    let entries;
-    try {
-      entries = readdirSync(dir, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    for (const ent of entries) {
-      const abs = path.join(dir, ent.name);
-      const rel = normalizeRelPath(path.relative(root, abs));
-      if (ent.isDirectory()) {
-        if (!isExemptPath(`${rel}/`)) walk(abs);
-      } else {
-        out.push(rel);
-      }
-    }
-  };
-  walk(base);
-  return out;
 }
 
 // Every `npm run`-able command string declared in workspace package.json

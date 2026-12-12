@@ -1,8 +1,8 @@
 // Dogfood: the proof gates must pass on dev-standards itself. This repo is
-// tested by its own scripts - if anyone adds a .regression-gate-allowlist
-// entry or gateConfig exemption here without satisfying its category proof,
-// npm test fails. Today the surfaces are empty, so the gates prove the
-// clean state; the value is that the exemption channels stay honest.
+// tested by its own scripts - if anyone adds a gateConfig exemption here
+// without satisfying its category proof, npm test fails. Today the
+// surfaces are empty, so the gates prove the clean state; the value is
+// that the exemption channels stay honest.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { runRepoScript } from './spec-helpers.mjs';

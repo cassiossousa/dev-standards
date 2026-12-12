@@ -38,7 +38,6 @@ function evalCtx(overrides = {}) {
         branches: { covered: 4, total: 5 },
       },
     },
-    entries: [],
     ...overrides,
   };
 }
@@ -177,45 +176,6 @@ test('evaluate reports no-data for V8 files but skips istanbul-excluded files', 
   assert.deepEqual(kinds, [`no-data:${GATE_MJS}`]);
   // a.ts below floor? it is in baseline? baseline {} -> floor check:
   // 100% passes. excluded.ts has no istanbul entry -> skipped silently.
-});
-
-test('evaluate skips allowlisted diff-coverage entries entirely', () => {
-  const result = evaluate(
-    evalCtx({
-      entries: [
-        {
-          path: A_TS,
-          reason: 'entry point',
-          category: 'entrypoint',
-          scope: 'diff-coverage',
-        },
-      ],
-      baseline: {},
-    }),
-  );
-  assert.equal(result.violations.length, 0);
-  assert.equal(result.skipped, 1);
-});
-
-test('evaluate ignores test-mapping scoped allowlist entries', () => {
-  // Below-floor coverage: if the legacy scope were honored the file would
-  // be skipped; it must still hit the floor check.
-  const result = evaluate(
-    evalCtx({
-      istanbul: new Map([[A_TS, summary([7, 10], [7, 10])]]),
-      baseline: {},
-      entries: [
-        {
-          path: A_TS,
-          reason: 'legacy',
-          category: 'entrypoint',
-          scope: 'test-mapping',
-        },
-      ],
-    }),
-  );
-  assert.equal(result.violations.length, 1);
-  assert.equal(result.violations[0].kind, 'floor');
 });
 
 test('istanbulSummaries extracts line and branch counts', () => {
