@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-// check-single-use-files.mjs - helper-sprawl gate: a NEW helper-named
-// module must have at least two consumer files. Line-cap and dead-code
-// gates reward extracting single-use helpers (`fooParts.tsx`,
-// `jobHelpers.ts`, `utils/x.ts`) that are really just inlined code with
-// extra steps; AGENTS.md already bans the pattern, this makes it
-// deterministic for newly added files only (existing debt is out of
-// scope by design - the diff is the ratchet).
+// check-single-use-files.mjs - helper-sprawl gate: a helper-named module
+// must have at least two consumer files. Line-cap and dead-code gates
+// reward extracting single-use helpers (`fooParts.tsx`, `jobHelpers.ts`,
+// `utils/x.ts`) that are really just inlined code with extra steps;
+// AGENTS.md already bans the pattern, this makes it deterministic.
+// Repo-wide, not diff-scoped: a gate that only judges new files lets
+// existing sprawl stand forever, so every helper-named module in scope
+// must earn its keep or be inlined/deleted.
 //
 // "Helper-named" is a filename/directory heuristic, configurable via
 // standards.config.json -> gateConfig.singleUseFiles:
@@ -35,7 +36,6 @@ import ts from 'typescript';
 import { ROOT, scanEntries } from './check-gate-lib.mjs';
 import { gateConfig } from './gate-config.mjs';
 import { createLogger } from './logger.mjs';
-import { git, resolveBase } from './new-code/changed-files.mjs';
 
 const log = createLogger('check-single-use-files');
 
@@ -128,35 +128,6 @@ function isTarget(rel) {
   if (!/\.(?:ts|tsx)$/.test(rel) || rel.endsWith('.d.ts')) return false;
   if (!inSourceScope(rel) || isTestPath(rel)) return false;
   return isHelperName(rel);
-}
-
-// ---------- added-file collection (diff-scoped ratchet) ----------
-
-function gitTry(args) {
-  try {
-    return git(args, ROOT);
-  } catch {
-    return '';
-  }
-}
-
-function addedFiles() {
-  const files = new Set();
-  const collect = (output) => {
-    for (const line of output.split('\n')) {
-      const rel = line.trim().replaceAll('\\', '/');
-      if (rel && existsSync(path.join(ROOT, rel))) files.add(rel);
-    }
-  };
-  const base = resolveBase(ROOT);
-  if (base) {
-    collect(
-      gitTry(['diff', '--name-only', '--diff-filter=A', `${base}...HEAD`]),
-    );
-  }
-  collect(gitTry(['diff', '--name-only', '--diff-filter=A', 'HEAD']));
-  collect(gitTry(['ls-files', '--others', '--exclude-standard']));
-  return [...files].toSorted();
 }
 
 // ---------- module resolution (import specifier -> scanned file) ----------
@@ -583,17 +554,17 @@ function consumerFilesOf(targetAbs) {
 // ---------- evaluation ----------
 
 const violations = [];
-for (const rel of addedFiles()) {
-  if (ALLOW.has(rel) || !isTarget(rel)) continue;
-  const consumers = consumerFilesOf(path.normalize(path.join(ROOT, rel)));
+for (const [file, meta] of files) {
+  if (ALLOW.has(meta.rel) || !isTarget(meta.rel)) continue;
+  const consumers = consumerFilesOf(file);
   if (consumers.size >= MIN_CONSUMERS) continue;
-  violations.push({ rel, count: consumers.size });
+  violations.push({ rel: meta.rel, count: consumers.size });
 }
 
 if (violations.length > 0) {
   const verb = REPORT_ONLY ? 'report-only' : 'FAIL';
   log.error(
-    `\n${violations.length} new helper file(s) with fewer than ` +
+    `\n${violations.length} helper file(s) with fewer than ` +
       `${MIN_CONSUMERS} consumer files (${verb}):`,
   );
   for (const v of violations) {
