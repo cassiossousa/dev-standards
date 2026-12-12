@@ -37,6 +37,7 @@
           "confirm-allowlist",
           "check-script-orchestration",
           "check-supply-chain",
+          "check-test-only-exports",
           "check-tree",
           "check-vocabulary",
           "check-prettier"
@@ -50,7 +51,8 @@
           "confirm-allowlist",
           "check-gate-profiles",
           "check-script-orchestration",
-          "check-supply-chain"
+          "check-supply-chain",
+          "check-test-only-exports"
         ],
         "agent": ["check-ascii", "check-data-literals", "confirm-allowlist"]
       }

@@ -62,8 +62,8 @@ export function runRepoScript(scriptRelPath, args = [], options = {}) {
 
 // One-call fixture+run for the check-* gate specs: builds a tmp tree from
 // `files` and runs `scriptRelPath` against it.
-export function runGateOnTree(prefix, scriptRelPath, files) {
-  return runScript(makeTmpRoot(prefix, files), scriptRelPath);
+export function runGateOnTree(prefix, scriptRelPath, files, extraArgs = []) {
+  return runScript(makeTmpRoot(prefix, files), scriptRelPath, extraArgs);
 }
 
 export function git(root, args) {
