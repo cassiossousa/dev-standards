@@ -215,20 +215,20 @@
           "to": "scripts/check-script-orchestration.spec.mjs"
         },
         {
+          "from": "gates/check-single-use-files.mjs",
+          "to": "scripts/check-single-use-files.mjs"
+        },
+        {
+          "from": "gates/check-single-use-files.spec.mjs",
+          "to": "scripts/check-single-use-files.spec.mjs"
+        },
+        {
           "from": "gates/check-supply-chain.mjs",
           "to": "scripts/check-supply-chain.mjs"
         },
         {
           "from": "gates/check-supply-chain.spec.mjs",
           "to": "scripts/check-supply-chain.spec.mjs"
-        },
-        {
-          "from": "gates/check-test-only-exports.mjs",
-          "to": "scripts/check-test-only-exports.mjs"
-        },
-        {
-          "from": "gates/check-test-only-exports.spec.mjs",
-          "to": "scripts/check-test-only-exports.spec.mjs"
         },
         { "from": "gates/check-tree.mjs", "to": "scripts/check-tree.mjs" },
         {
