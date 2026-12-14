@@ -163,3 +163,62 @@ test('custom namePattern replaces the default helper heuristic', () => {
   // target even with a single consumer.
   expectGateOk(result);
 });
+
+test('falsification: scopeDirs makes .mjs helper files targets', () => {
+  const result = runGate({
+    'standards.config.json': JSON.stringify({
+      gateConfig: { singleUseFiles: { scopeDirs: ['scripts'] } },
+    }),
+    'scripts/jobHelpers.mjs': 'export const slug = (s) => s.trim();\n',
+    'scripts/consumer.mjs':
+      "import { slug } from './jobHelpers.mjs';\nconsole.log(slug(' a '));\n",
+  });
+  expectGateFail(result, /jobHelpers\.mjs \(only 1 consumer/);
+});
+
+test('pass: .mjs consumers count toward the two-consumer minimum', () => {
+  const result = runGate({
+    'standards.config.json': JSON.stringify({
+      gateConfig: { singleUseFiles: { scopeDirs: ['scripts'] } },
+    }),
+    'scripts/jobHelpers.mjs': 'export const slug = (s) => s.trim();\n',
+    'scripts/a.mjs':
+      "import { slug } from './jobHelpers.mjs';\nconsole.log(slug('a'));",
+    'scripts/b.mjs':
+      "import { slug } from './jobHelpers.mjs';\nconsole.log(slug('b'));",
+  });
+  expectGateOk(result);
+});
+
+test('pass: helper-named .mjs outside scopeDirs is not a target', () => {
+  const result = runGate({
+    'standards.config.json': JSON.stringify({
+      gateConfig: { singleUseFiles: { scopeDirs: ['scripts'] } },
+    }),
+    'tools/jobHelpers.mjs': 'export const slug = (s) => s.trim();\n',
+    'tools/consumer.mjs':
+      "import { slug } from './jobHelpers.mjs';\nconsole.log(slug('a'));\n",
+  });
+  expectGateOk(result);
+});
+
+test('falsification: dirNames match segments below a scopeDirs prefix', () => {
+  const result = runGate({
+    'standards.config.json': JSON.stringify({
+      gateConfig: { singleUseFiles: { scopeDirs: ['scripts'] } },
+    }),
+    'scripts/lib/utils/dateHelpers.mjs': 'export const day = () => 1;\n',
+    'scripts/consumer.mjs':
+      "import { day } from './lib/utils/dateHelpers.mjs';\nconsole.log(day);\n",
+  });
+  expectGateFail(result, /dateHelpers\.mjs/);
+});
+
+test('falsification: .js helper inside apps src scope is a target', () => {
+  const result = runGate({
+    'apps/demo/src/jobHelpers.js': 'export const slug = (s) => s.trim();\n',
+    'apps/demo/src/consumer.ts':
+      "import { slug } from './jobHelpers.js';\nconsole.log(slug('a'));\n",
+  });
+  expectGateFail(result, /jobHelpers\.js \(only 1 consumer/);
+});
