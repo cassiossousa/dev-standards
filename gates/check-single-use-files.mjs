@@ -16,7 +16,13 @@
 //   dirNames     directory segments that mark helper territory
 //                (default: same keyword set, matched as whole segments)
 //   scope        workspace groups scanned for targets
-//                (default ['apps', 'packages'], src/ trees only)
+//                (default ['apps', 'packages'], <group>/<ws>/src/ trees)
+//   scopeDirs    extra repo-relative directory prefixes scanned for
+//                targets (e.g. ['scripts', 'orchestrators']); files under
+//                them are targets when helper-named, and dirNames match
+//                segments below the prefix. JS-family extensions
+//                (.js/.jsx/.mjs/.cjs/.mts/.cts) are scanned repo-wide as
+//                consumers and are eligible targets inside scope.
 //   minConsumers consumer files required (default 2)
 //   allow        repo-relative paths exempted after review
 //   reportOnly   print violations, exit 0 (adoption ramp)
@@ -53,6 +59,9 @@ const ALLOW = new Set(
 const SCOPE_GROUPS = Array.isArray(cfg.scope)
   ? cfg.scope.filter((s) => typeof s === 'string')
   : ['apps', 'packages'];
+const SCOPE_DIRS = Array.isArray(cfg.scopeDirs)
+  ? cfg.scopeDirs.filter((s) => typeof s === 'string' && s !== '')
+  : [];
 const NAME_PATTERN = new RegExp(
   typeof cfg.namePattern === 'string'
     ? cfg.namePattern
@@ -107,25 +116,37 @@ function isTestPath(rel) {
   return rel.split('/').some((seg) => TEST_SEGMENTS.has(seg));
 }
 
-function inSourceScope(rel) {
+const SOURCE_EXT = /\.(?:[cm]?[jt]sx?)$/;
+const DECLARATION_EXT = /\.d\.[cm]?ts$/;
+
+function scopePrefixOf(rel) {
   const m = rel.match(/^(apps|packages)\/[^/]+\/src\//);
-  return m !== null && SCOPE_GROUPS.includes(m[1]);
+  if (m !== null && SCOPE_GROUPS.includes(m[1])) return m[0];
+  for (const d of SCOPE_DIRS) {
+    const p = d.endsWith('/') ? d : `${d}/`;
+    if (rel.startsWith(p)) return p;
+  }
+  return null;
+}
+
+function inSourceScope(rel) {
+  return scopePrefixOf(rel) !== null;
 }
 
 function isHelperName(rel) {
   const base = rel.slice(rel.lastIndexOf('/') + 1);
   if (NAME_PATTERN.test(base)) return true;
-  const srcIdx = rel.indexOf('/src/');
-  if (srcIdx === -1) return false;
+  const prefix = scopePrefixOf(rel);
+  if (prefix === null) return false;
   return rel
-    .slice(srcIdx + 5)
+    .slice(prefix.length)
     .split('/')
     .slice(0, -1)
     .some((seg) => DIR_NAMES.has(seg.toLowerCase()));
 }
 
 function isTarget(rel) {
-  if (!/\.(?:ts|tsx)$/.test(rel) || rel.endsWith('.d.ts')) return false;
+  if (!SOURCE_EXT.test(rel) || DECLARATION_EXT.test(rel)) return false;
   if (!inSourceScope(rel) || isTestPath(rel)) return false;
   return isHelperName(rel);
 }
@@ -192,10 +213,28 @@ for (const group of ['apps', 'packages']) {
 function exportTarget(file) {
   if (typeof file !== 'string') return null;
   if (existsSync(file)) return path.normalize(file);
-  for (const ext of ['.ts', '.tsx', '.js', '.jsx', '.mts', '.cts']) {
+  for (const ext of [
+    '.ts',
+    '.tsx',
+    '.js',
+    '.jsx',
+    '.mts',
+    '.cts',
+    '.mjs',
+    '.cjs',
+  ]) {
     if (existsSync(file + ext)) return path.normalize(file + ext);
   }
-  for (const ext of ['.ts', '.tsx', '.js', '.jsx']) {
+  for (const ext of [
+    '.ts',
+    '.tsx',
+    '.js',
+    '.jsx',
+    '.mts',
+    '.cts',
+    '.mjs',
+    '.cjs',
+  ]) {
     const idx = path.join(file, `index${ext}`);
     if (existsSync(idx)) return path.normalize(idx);
   }
@@ -263,6 +302,15 @@ function bindingNames(name, out = []) {
   return out;
 }
 
+function scriptKindFor(rel) {
+  if (rel.endsWith('.tsx')) return ts.ScriptKind.TSX;
+  if (rel.endsWith('.jsx')) return ts.ScriptKind.JSX;
+  if (rel.endsWith('.ts') || rel.endsWith('.mts') || rel.endsWith('.cts')) {
+    return ts.ScriptKind.TS;
+  }
+  return ts.ScriptKind.JS;
+}
+
 // Returns { imports, exportEdges, starSpecs, exports }.
 // imports: [{ spec, bindings: [{exported, local}], namespace }] - a bare
 // `import 'x'` yields empty bindings and namespace=false (side-effect).
@@ -276,7 +324,7 @@ function analyzeFile(file, rel) {
     text,
     ts.ScriptTarget.Latest,
     true,
-    rel.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+    scriptKindFor(rel),
   );
   const imports = [];
   const exportEdges = [];
@@ -397,7 +445,7 @@ function analyzeFile(file, rel) {
 const files = new Map(); // abs path -> { rel, info }
 
 for (const { rel, file } of scanEntries(ROOT, (r) => {
-  if (!/\.(?:ts|tsx)$/.test(r) || r.endsWith('.d.ts')) return true;
+  if (!SOURCE_EXT.test(r) || DECLARATION_EXT.test(r)) return true;
   return r.split('/').some((seg) => SKIP_SEGMENTS.has(seg));
 })) {
   files.set(path.normalize(file), { rel, info: analyzeFile(file, rel) });
