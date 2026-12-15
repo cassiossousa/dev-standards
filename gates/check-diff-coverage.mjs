@@ -38,7 +38,9 @@
 // sorted keys, no timestamps.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import {
+  coverageArtifactPresent,
   istanbulSummaries,
   v8CoverageIndex,
   v8Summaries,
@@ -251,15 +253,40 @@ function updateBaseline(root, istanbul, v8) {
   return 0;
 }
 
-function collectArtifacts(root) {
-  const v8Dir = path.join(
+function v8DirFor(root) {
+  return path.join(
     root,
     gateConfig(root).diffCoverage?.v8Dir ?? path.join('coverage', 'v8-scripts'),
   );
-  const v8Index = v8CoverageIndex(v8Dir);
+}
+
+// V8 wanted-scope for the changed set: hrefs drive the pre-parse text
+// filter, abs filters parsed entries. Empty when no scripts/orchestrators
+// targets changed - the index is then skipped entirely.
+function v8Scope(root, changed) {
+  const rels = changed.filter(isV8Domain);
+  if (rels.length === 0) return null;
+  const abs = new Set();
+  const hrefs = new Set();
+  for (const rel of rels) {
+    const file = path.join(root, ...rel.split('/'));
+    abs.add(file);
+    hrefs.add(pathToFileURL(file).href);
+  }
+  return { hrefs, abs };
+}
+
+// `wanted` = Set of changed target rel paths scopes artifact parsing to
+// just those files; null parses everything (--update-baseline).
+function collectArtifacts(root, wanted = null) {
+  const scope = wanted === null ? null : v8Scope(root, [...wanted]);
+  const v8Index =
+    wanted !== null && scope === null
+      ? new Map()
+      : v8CoverageIndex(v8DirFor(root), scope);
   return {
-    istanbul: istanbulSummaries(root),
-    v8: v8Summaries(root, v8Index),
+    istanbul: istanbulSummaries(root, wanted),
+    v8: v8Summaries(root, v8Index, wanted),
     hasV8: v8Index.size > 0,
   };
 }
@@ -269,18 +296,27 @@ function hasAnyArtifact({ istanbul, hasV8 }) {
 }
 
 export function run(root, { baseRef = null, update = false } = {}) {
-  const artifacts = collectArtifacts(root);
-  if (!hasAnyArtifact(artifacts)) {
-    log.info(
-      'check-diff-coverage: no coverage artifacts - run the coverage ' +
-        'suites first. Skipping.',
-    );
-    return 0;
+  if (update) {
+    const artifacts = collectArtifacts(root);
+    if (!hasAnyArtifact(artifacts)) {
+      log.info(
+        'check-diff-coverage: no coverage artifacts - run the coverage ' +
+          'suites first. Skipping.',
+      );
+      return 0;
+    }
+    return updateBaseline(root, artifacts.istanbul, artifacts.v8);
   }
-  if (update) return updateBaseline(root, artifacts.istanbul, artifacts.v8);
   const base = resolveBase(root, baseRef);
   if (!base) {
     log.info('check-diff-coverage: no base ref - skipping.');
+    return 0;
+  }
+  const changed = collectChangedFiles(root, base).filter((rel) =>
+    isTargetFile(rel, root),
+  );
+  if (changed.length === 0) {
+    log.info('check-diff-coverage: no changed target files.');
     return 0;
   }
   const baseline = loadBaseline(root);
@@ -291,13 +327,19 @@ export function run(root, { baseRef = null, update = false } = {}) {
     );
     return 0;
   }
-  const changed = collectChangedFiles(root, base).filter((rel) =>
-    isTargetFile(rel, root),
-  );
-  if (changed.length === 0) {
-    log.info('check-diff-coverage: no changed target files.');
+  if (!coverageArtifactPresent(root)) {
+    log.info(
+      'check-diff-coverage: no coverage artifacts - run the coverage ' +
+        'suites first. Skipping.',
+    );
     return 0;
   }
+  const artifacts = collectArtifacts(root, new Set(changed));
+  log.info(
+    `check-diff-coverage: scoped artifacts for ${changed.length} ` +
+      `changed target(s) - ${artifacts.istanbul.size} istanbul file(s), ` +
+      `${artifacts.v8.size} v8 file(s).`,
+  );
   const baselineRel = path.relative(root, baselinePath(root));
   const result = evaluate({
     changed,

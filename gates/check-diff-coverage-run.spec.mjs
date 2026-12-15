@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import { pathToFileURL } from 'node:url';
 import { run } from './check-diff-coverage.mjs';
 import {
   commitAll,
@@ -83,6 +84,64 @@ test('run passes when the diff has no changed target files', () => {
   writeTree(root, { 'docs/readme.md': '# hi\n' });
   commitAll(root, 'docs');
   assert.equal(run(root, { baseRef: 'HEAD~1' }), 0);
+});
+
+test('run exits before parsing artifacts when no target files changed', () => {
+  // A malformed coverage artifact must never be read: the changed set is
+  // empty, so the gate returns before collectArtifacts runs.
+  const root = repoAt([1, 1], [[1, 1]], FULL);
+  writeTree(root, {
+    'apps/demo/coverage/coverage-final.json': '{not json',
+    'docs/readme.md': '# hi\n',
+  });
+  commitAll(root, 'docs');
+  assert.equal(run(root, { baseRef: 'HEAD~1' }), 0);
+});
+
+test('run only parses coverage artifacts for workspaces with changed targets', () => {
+  // a.ts (apps/demo) is the only changed target; the malformed artifact in
+  // apps/other must stay unread.
+  const root = repoAt([1, 1], [[1, 1]], FULL);
+  writeTree(root, {
+    'apps/other/coverage/coverage-final.json': '{not json',
+  });
+  commitAll(root, 'unrelated artifact');
+  assert.equal(run(root, { baseRef: 'HEAD~2' }), 0);
+});
+
+test('run skips unrelated malformed V8 artifacts for covered scripts', () => {
+  const root = makeV8Repo({
+    baseline: {
+      version: 1,
+      files: {
+        'scripts/gate.mjs': { lines: { covered: 2, total: 2 } },
+      },
+    },
+  });
+  // No wanted file:// URL inside -> never JSON.parsed.
+  writeTree(root, { 'coverage/v8-scripts/bad.json': '{not json' });
+  assert.equal(run(root, { baseRef: 'HEAD~1' }), 0);
+});
+
+test('run still reports no-data when V8 artifacts exist but cover nothing wanted', () => {
+  const root = makeRepo('dcov-nov8b-', {
+    v2Files: { 'scripts/gate.mjs': 'export const g = 1;\n' },
+    extra: { v1: { 'scripts/gate.mjs': '' } },
+    coverageFiles: { [A_TS]: istanbulEntry([1, 1]) },
+    baseline: { version: 1, files: {} },
+  });
+  // Artifact files exist, but the only V8 entry points at an unrelated
+  // script - gate.mjs stays uncovered and must still fail no-data.
+  const otherUrl = pathToFileURL(path.join(root, 'scripts', 'other.mjs')).href;
+  writeTree(root, {
+    'coverage/v8-scripts/other.json': JSON.stringify([
+      {
+        url: otherUrl,
+        functions: [{ ranges: [{ startOffset: 0, endOffset: 9, count: 1 }] }],
+      },
+    ]),
+  });
+  assert.equal(run(root, { baseRef: 'HEAD~1' }), 1);
 });
 
 test('run excuses istanbul-excluded files but fails V8 files with no data', () => {
