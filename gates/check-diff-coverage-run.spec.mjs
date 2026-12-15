@@ -42,6 +42,21 @@ const failingRepo = () => repoAt([1, 0], [[1, 0]], FULL);
 // a.ts holds 100% against a HALF baseline.
 const passingRepo = () => repoAt([1, 1], [[1, 1]], HALF);
 
+const V8_COVERED_BASELINE = {
+  version: 1,
+  files: { 'scripts/gate.mjs': { lines: { covered: 2, total: 2 } } },
+};
+const coveredV8Repo = () => makeV8Repo({ baseline: V8_COVERED_BASELINE });
+// a.ts + scripts/gate.mjs changed; istanbul covers a.ts, no V8 entry for
+// gate.mjs -> no-data violation unless a V8 artifact says otherwise.
+const noV8Repo = (prefix) =>
+  makeRepo(prefix, {
+    v2Files: { 'scripts/gate.mjs': 'export const g = 1;\n' },
+    extra: { v1: { 'scripts/gate.mjs': '' } },
+    coverageFiles: { [A_TS]: istanbulEntry([1, 1]) },
+    baseline: { version: 1, files: {} },
+  });
+
 test('run fails when coverage drops below the committed baseline', () => {
   // Baseline says 100%, artifact says 50% -> regression.
   assert.equal(run(failingRepo(), { baseRef: 'HEAD~1' }), 1);
@@ -110,26 +125,14 @@ test('run only parses coverage artifacts for workspaces with changed targets', (
 });
 
 test('run skips unrelated malformed V8 artifacts for covered scripts', () => {
-  const root = makeV8Repo({
-    baseline: {
-      version: 1,
-      files: {
-        'scripts/gate.mjs': { lines: { covered: 2, total: 2 } },
-      },
-    },
-  });
+  const root = coveredV8Repo();
   // No wanted file:// URL inside -> never JSON.parsed.
   writeTree(root, { 'coverage/v8-scripts/bad.json': '{not json' });
   assert.equal(run(root, { baseRef: 'HEAD~1' }), 0);
 });
 
 test('run still reports no-data when V8 artifacts exist but cover nothing wanted', () => {
-  const root = makeRepo('dcov-nov8b-', {
-    v2Files: { 'scripts/gate.mjs': 'export const g = 1;\n' },
-    extra: { v1: { 'scripts/gate.mjs': '' } },
-    coverageFiles: { [A_TS]: istanbulEntry([1, 1]) },
-    baseline: { version: 1, files: {} },
-  });
+  const root = noV8Repo('dcov-nov8b-');
   // Artifact files exist, but the only V8 entry points at an unrelated
   // script - gate.mjs stays uncovered and must still fail no-data.
   const otherUrl = pathToFileURL(path.join(root, 'scripts', 'other.mjs')).href;
@@ -155,25 +158,12 @@ test('run excuses istanbul-excluded files but fails V8 files with no data', () =
   assert.equal(run(excluded, { baseRef: 'HEAD~1' }), 0);
 
   // scripts/gate.mjs changed with no V8 entry -> no-data violation.
-  const noV8 = makeRepo('dcov-nov8-', {
-    v2Files: { 'scripts/gate.mjs': 'export const g = 1;\n' },
-    extra: { v1: { 'scripts/gate.mjs': '' } },
-    coverageFiles: { [A_TS]: istanbulEntry([1, 1]) },
-    baseline: { version: 1, files: {} },
-  });
+  const noV8 = noV8Repo('dcov-nov8-');
   assert.equal(run(noV8, { baseRef: 'HEAD~1' }), 1);
 });
 
 test('run covers scripts targets through the V8 artifact path', () => {
-  const root = makeV8Repo({
-    baseline: {
-      version: 1,
-      files: {
-        'scripts/gate.mjs': { lines: { covered: 2, total: 2 } },
-      },
-    },
-  });
-  assert.equal(run(root, { baseRef: 'HEAD~1' }), 0);
+  assert.equal(run(coveredV8Repo(), { baseRef: 'HEAD~1' }), 0);
 });
 
 test('--update-baseline writes a deterministic baseline from artifacts', () => {
