@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import test from 'node:test';
+import { pathToFileURL } from 'node:url';
 import {
   buildBaseline,
   evaluate,
@@ -12,6 +13,7 @@ import {
 import {
   istanbulSummaries,
   summarizeHits,
+  v8CoverageIndex,
   v8Summaries,
 } from './diff-coverage-data.mjs';
 import { coverageJson, istanbulEntry } from './diff-coverage-fixtures.mjs';
@@ -200,6 +202,71 @@ test('istanbulSummaries reports zero branches as 0/0', () => {
   });
   const entry = istanbulSummaries(root).get(A_TS);
   assert.deepEqual(entry.branches, { covered: 0, total: 0 });
+});
+
+test('istanbulSummaries with a wanted set only reads relevant workspaces', () => {
+  const root = makeTmpRoot('dcov-ist-scope-', {});
+  writeTree(root, {
+    'apps/demo/coverage/coverage-final.json': coverageJson(root, {
+      [A_TS]: istanbulEntry([1, 1]),
+      'apps/demo/src/b.ts': istanbulEntry([0]),
+    }),
+    // Unrelated workspace artifact is malformed: scoped reads must skip it.
+    'apps/other/coverage/coverage-final.json': '{not json',
+  });
+  const map = istanbulSummaries(root, new Set([A_TS]));
+  assert.deepEqual([...map.keys()], [A_TS]);
+});
+
+test('v8CoverageIndex skips files without wanted urls before parsing', () => {
+  const root = makeTmpRoot('dcov-v8idx-', {
+    [GATE_MJS]: 'const a = 1;\n',
+    'scripts/other.mjs': 'const b = 2;\n',
+  });
+  const dir = path.join(root, 'coverage', 'v8-scripts');
+  const wantedAbs = path.join(root, 'scripts', 'gate.mjs');
+  const wantedHref = pathToFileURL(wantedAbs).href;
+  writeTree(root, {
+    'coverage/v8-scripts/good.json': JSON.stringify([
+      {
+        url: wantedHref,
+        functions: [{ ranges: [{ startOffset: 0, endOffset: 12, count: 1 }] }],
+      },
+    ]),
+    // Malformed and lacks the wanted url -> skipped without JSON.parse.
+    'coverage/v8-scripts/bad.json': '{not json',
+    // Valid JSON covering only an unwanted file -> parsed, entry dropped.
+    'coverage/v8-scripts/other.json': JSON.stringify([
+      {
+        url: pathToFileURL(path.join(root, 'scripts', 'other.mjs')).href,
+        functions: [{ ranges: [{ startOffset: 0, endOffset: 12, count: 1 }] }],
+      },
+    ]),
+  });
+  const index = v8CoverageIndex(dir, {
+    hrefs: new Set([wantedHref]),
+    abs: new Set([wantedAbs]),
+  });
+  assert.deepEqual([...index.keys()], [wantedAbs]);
+});
+
+test('v8Summaries with a wanted set only summarizes wanted files', () => {
+  const root = makeTmpRoot('dcov-v8scope-', {
+    [GATE_MJS]: 'const a = 1;\nconst b = 2;\n',
+    'scripts/other.mjs': 'const c = 3;\n',
+  });
+  const index = new Map([
+    [
+      path.join(root, 'scripts', 'gate.mjs'),
+      [[{ start: 0, end: 30, count: 1 }]],
+    ],
+    [
+      path.join(root, 'scripts', 'other.mjs'),
+      [[{ start: 0, end: 12, count: 1 }]],
+    ],
+  ]);
+  const summaries = v8Summaries(root, index, new Set([GATE_MJS]));
+  assert.deepEqual([...summaries.keys()], [GATE_MJS]);
 });
 
 test('v8Summaries maps absolute V8 paths to repo-relative line summaries', () => {
