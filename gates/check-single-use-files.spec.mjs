@@ -333,6 +333,60 @@ test('falsification: R2 skips import-then-export pass-throughs', () => {
   assert.ok(out.includes('impl.ts::helper'), 'impl should be flagged');
 });
 
+test('pass: R2 ignores a single-use component export in .tsx', () => {
+  const result = runGate({
+    'apps/demo/src/FeatureCard.tsx':
+      'export function FeatureCard() { return null; }\n',
+    'apps/demo/src/consumer.tsx':
+      "import { FeatureCard } from './FeatureCard';\nconsole.log(FeatureCard);\n",
+  });
+  expectGateOk(result);
+});
+
+test('pass: R2 ignores a single-use hook export', () => {
+  const result = runGate({
+    'apps/demo/src/thing.ts': 'export function useThing() { return 1; }\n',
+    'apps/demo/src/consumer.ts':
+      "import { useThing } from './thing';\nconsole.log(useThing());\n",
+  });
+  expectGateOk(result);
+});
+
+test('falsification: R2 still flags a PascalCase export in .ts', () => {
+  const result = runGate({
+    'apps/demo/src/thing.ts': 'export class Thing { x = 1; }\n',
+    'apps/demo/src/consumer.ts':
+      "import { Thing } from './thing';\nconsole.log(new Thing());\n",
+  });
+  expectGateFail(result, /thing\.ts::Thing/);
+});
+
+test('pass: R2 ignores a single-consumer export in a shared module', () => {
+  const result = runGate({
+    'apps/demo/src/thing.ts':
+      'export function solo(x: number) { return x + 1; }\n' +
+      'export function duo(x: number) { return x + 2; }\n',
+    'apps/demo/src/a.ts':
+      "import { solo, duo } from './thing';\nconsole.log(solo(1), duo(1));\n",
+    'apps/demo/src/b.ts':
+      "import { duo } from './thing';\nconsole.log(duo(2));\n",
+  });
+  // thing.ts has two consumer files, so solo's single consumer is fine.
+  expectGateOk(result);
+});
+
+test('falsification: R2 flags exports of a module with one consumer file', () => {
+  const result = runGate({
+    'apps/demo/src/thing.ts':
+      'export function solo(x: number) { return x + 1; }\n' +
+      'export function also(x: number) { return x + 2; }\n',
+    'apps/demo/src/a.ts':
+      "import { solo, also } from './thing';\nconsole.log(solo(1), also(1));\n",
+  });
+  expectGateFail(result, /thing\.ts::solo/);
+  expectGateFail(result, /thing\.ts::also/);
+});
+
 test('pass: symbolExempt prefix removes a path from R2 scope', () => {
   const result = runGate({
     'standards.config.json': JSON.stringify({
