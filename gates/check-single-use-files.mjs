@@ -39,11 +39,19 @@
 //     imports (`import type`, `import { type X }`) never satisfy R1; a
 //     pure type module falls back to counting type consumers.
 //   R2 single-consumer symbols - a locally declared, non-type export
-//     imported as a value by exactly one PRODUCTION consumer file is
-//     inlined-code-with-extra-steps at symbol granularity. Test files do
-//     not count for R2 (white-box specs may poke internals). Pass-through
-//     re-exports (`export {x} from`, `export *`, import-then-export) are
-//     not R2 targets - the underlying module's symbol carries the rule.
+//     whose module has exactly ONE production consumer file is
+//     inlined-code-with-extra-steps at symbol granularity: the whole
+//     module exists to serve that caller, so its exports are that
+//     caller's private logic living in the wrong file. Test files do
+//     not count for R2 (white-box specs may poke internals). A symbol
+//     with a single consumer inside a SHARED module (>= 2 consumer
+//     files) is fine - the module earns its keep and export granularity
+//     is normal API surface. UI units are exempt by convention: a
+//     PascalCase export in a .tsx/.jsx file is a component and a
+//     `use[A-Z]` export is a hook - single-use UI units are idiomatic
+//     vertical-slice structure, not sprawl. Pass-through re-exports
+//     (`export {x} from`, `export *`, import-then-export) are not R2
+//     targets - the underlying module's symbol carries the rule.
 //
 // Consumers are counted through the TypeScript import graph: direct
 // importers plus anyone reaching the file through re-export edges
@@ -720,6 +728,34 @@ function consumerFilesOf(targetAbs) {
   return out;
 }
 
+// Production (non-test) value consumers of a module, across all exports.
+function prodValueConsumersOf(targetAbs) {
+  const meta = files.get(targetAbs);
+  const out = new Set();
+  if (!meta) return out;
+  for (const rel of sideEffectConsumers.get(targetAbs) ?? []) {
+    if (!isTestPath(rel)) out.add(rel);
+  }
+  for (const name of exportNamesOf(meta)) {
+    for (const [c, kind] of usedBy.get(KEY(targetAbs, name)) ?? []) {
+      if (kind === 'value' && !isTestPath(c)) out.add(c);
+    }
+  }
+  return out;
+}
+
+const UI_UNIT_JSX = /\.[jt]sx$/;
+const UI_COMPONENT_NAME = /^[A-Z]/;
+const UI_HOOK_NAME = /^use[A-Z]/;
+
+// Single-use React-style UI units are structure, not sprawl: a component
+// used by exactly one parent or a hook used by exactly one component is
+// the normal vertical-slice shape. Non-UI exports get no such pass.
+function isUiUnit(rel, name) {
+  if (UI_HOOK_NAME.test(name)) return true;
+  return UI_UNIT_JSX.test(rel) && UI_COMPONENT_NAME.test(name);
+}
+
 // ---------- evaluation ----------
 
 const normPrefix = (p) => p.replace(/\/+$/, '');
@@ -754,10 +790,12 @@ for (const [file, meta] of files) {
   }
 
   if (!inSymbolScope(meta.rel)) continue;
+  const moduleConsumers = prodValueConsumersOf(file);
   const edgeNames = new Set(meta.info.exportEdges.map((e) => e.exported));
   const localEdges = localImportEdges(file);
   for (const [name, kind] of kinds) {
     if (kind !== 'value' || edgeNames.has(name)) continue;
+    if (isUiUnit(meta.rel, name)) continue;
     const local = meta.info.exports.get(name);
     if (typeof local === 'string' && localEdges.has(local)) continue;
     const entries = usedBy.get(KEY(file, name));
@@ -766,7 +804,7 @@ for (const [file, meta] of files) {
     for (const [rel, k] of entries) {
       if (k === 'value' && !isTestPath(rel)) prod.add(rel);
     }
-    if (prod.size === 1) {
+    if (prod.size === 1 && moduleConsumers.size === 1) {
       symbolViolations.push({
         rel: meta.rel,
         name,
@@ -796,8 +834,8 @@ if (total > 0) {
   if (symbolViolations.length > 0) {
     const sVerb = symbolFails ? 'FAIL' : 'report-only';
     log.error(
-      `\n${symbolViolations.length} exported symbol(s) with a single ` +
-        `production consumer (${sVerb}):`,
+      `\n${symbolViolations.length} exported symbol(s) in modules with ` +
+        `a single production consumer (${sVerb}):`,
     );
     for (const v of symbolViolations) {
       log.error(`  ${v.rel}::${v.name} (consumer: ${v.consumer})`);
