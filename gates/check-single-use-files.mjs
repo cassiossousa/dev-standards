@@ -29,6 +29,8 @@
 //                (default: every in-scope non-test file)
 //   symbolExempt repo-relative prefixes exempt from the R2 symbol rule
 //                (boundary layers: entrypoints, barrels, route shells)
+//   symbolReportOnly  print R2 violations without failing (adoption ramp;
+//                R1 file violations still fail unless reportOnly)
 //   reportOnly   print violations, exit 0 (adoption ramp)
 //
 // Two rules share one import graph:
@@ -78,6 +80,7 @@ const SYMBOL_EXEMPT = (
 const SYMBOL_SCOPE = (
   Array.isArray(cfg.symbolScope) ? cfg.symbolScope : []
 ).filter((e) => typeof e === 'string' && e !== '');
+const SYMBOL_REPORT_ONLY = cfg.symbolReportOnly === true;
 const SCOPE_GROUPS = Array.isArray(cfg.scope)
   ? cfg.scope.filter((s) => typeof s === 'string')
   : ['apps', 'packages'];
@@ -774,6 +777,7 @@ for (const [file, meta] of files) {
 }
 
 const total = violations.length + symbolViolations.length;
+const symbolFails = symbolViolations.length > 0 && !SYMBOL_REPORT_ONLY;
 if (total > 0) {
   const verb = REPORT_ONLY ? 'report-only' : 'FAIL';
   if (violations.length > 0) {
@@ -790,9 +794,10 @@ if (total > 0) {
     }
   }
   if (symbolViolations.length > 0) {
+    const sVerb = symbolFails ? 'FAIL' : 'report-only';
     log.error(
       `\n${symbolViolations.length} exported symbol(s) with a single ` +
-        `production consumer (${verb}):`,
+        `production consumer (${sVerb}):`,
     );
     for (const v of symbolViolations) {
       log.error(`  ${v.rel}::${v.name} (consumer: ${v.consumer})`);
@@ -802,7 +807,9 @@ if (total > 0) {
     'Inline the helper into its caller, move it somewhere it earns its ' +
       'keep, or add a reviewed `singleUseFiles.allow`/`symbolExempt` entry.',
   );
-  if (!REPORT_ONLY) process.exit(1);
+  if (!REPORT_ONLY && (violations.length > 0 || symbolFails)) {
+    process.exit(1);
+  }
 }
 
 log.info(

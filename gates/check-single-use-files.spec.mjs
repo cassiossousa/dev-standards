@@ -360,3 +360,29 @@ test('pass: symbolScope limits R2 to listed prefixes', () => {
   });
   expectGateOk(result);
 });
+
+test('pass: symbolReportOnly prints R2 violations but exits 0', () => {
+  const result = runGate({
+    'standards.config.json': JSON.stringify({
+      gateConfig: { singleUseFiles: { symbolReportOnly: true } },
+    }),
+    'apps/demo/src/thing.ts':
+      'export function helper(x: number) { return x + 1; }\n',
+    'apps/demo/src/consumer.ts':
+      "import { helper } from './thing';\nconsole.log(helper(1));\n",
+  });
+  expectGateOk(result);
+  assert.match(result.stderr, /thing\.ts::helper/);
+});
+
+test('falsification: symbolReportOnly does not soften R1 file violations', () => {
+  const result = runGate({
+    'standards.config.json': JSON.stringify({
+      gateConfig: { singleUseFiles: { symbolReportOnly: true } },
+    }),
+    [HELPER]: helperSrc,
+    'apps/demo/src/consumer.ts':
+      "import { slug } from './jobHelpers';\nconsole.log(slug('a'));\n",
+  });
+  expectGateFail(result, /jobHelpers\.ts \(only 1 consumer/);
+});
