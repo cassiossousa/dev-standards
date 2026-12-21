@@ -44,9 +44,9 @@ For each hill:
 2. **Ceiling check** - if the metric is already optimal (0 clones, 0 knip
    issues, floors exceeded with margin), record an `at-ceiling`
    verification entry. No make-work changes - EXCEPT hills whose file
-   declares a standing rule (e.g. `dead-code` must always be zeroed,
-   `file-length` gets a tentative reduction attempt every loop); those
-   rules override the ceiling check.
+   declares a standing rule (e.g. a zero-tolerance metric must always be
+   zeroed, a size metric gets a tentative reduction attempt every loop);
+   those rules override the ceiling check.
 3. **One improvement** - if there's a real gap, attempt ONE bounded change
    aimed at the largest measurable gap, respecting the hill's integrity
    rules and repo conventions (small diffs, falsifiable tests, runtime
