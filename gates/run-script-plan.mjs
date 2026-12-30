@@ -186,10 +186,10 @@ export function reportJob(result) {
     ms: result.ms,
     tail: result.tail,
   });
-  if (result.code !== 0 && result.tail.trim()) {
+  if (result.code !== 0 && result.notExecuted !== true && result.tail.trim()) {
     log.error(result.tail.trim().split('\n').slice(-15).join('\n'));
   }
-  if (result.tail?.includes('not run because')) {
+  if (result.notExecuted === true) {
     log.error(result.tail.trim());
   }
 }

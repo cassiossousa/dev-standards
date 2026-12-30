@@ -137,9 +137,11 @@ export async function runSteps(
     onStart,
     onDone,
   });
-  const failed = planResult.results.filter((result) => result.code !== 0);
-  const notExecuted = planResult.results.filter((result) =>
-    result.tail?.includes('not run because'),
+  const failed = planResult.results.filter(
+    (result) => result.code !== 0 && result.notExecuted !== true,
+  );
+  const notExecuted = planResult.results.filter(
+    (result) => result.notExecuted === true,
   );
   return {
     ...planResult,

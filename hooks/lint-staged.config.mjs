@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { chunkFiles } from './scripts/chunk-files.mjs';
 
 // Canonical lint-staged config (dev-standards). Two ignore sources:
@@ -7,28 +7,25 @@ import { chunkFiles } from './scripts/chunk-files.mjs';
 //      drift gate polices it, so fast tools must never rewrite it.
 //   2. standards.config.json -> lintStaged.ignore: consumer-declared path
 //      substrings their fast tools cannot handle (e.g. generated artifacts).
+const readOptionalJson = (file) => {
+  if (!existsSync(file)) return null;
+  return JSON.parse(readFileSync(file, 'utf8'));
+};
+
 const IGNORED = (() => {
   const ignored = [];
-  try {
-    const config = JSON.parse(readFileSync('standards.config.json', 'utf8'));
-    if (Array.isArray(config?.lintStaged?.ignore)) {
-      ignored.push(
-        ...config.lintStaged.ignore.filter((p) => typeof p === 'string'),
-      );
-    }
-    if (typeof config?.agentsMd?.file === 'string') {
-      ignored.push(config.agentsMd.file);
-    }
-  } catch {
-    // standards.config.json absent or invalid - lockfile may still apply.
+  const config = readOptionalJson('standards.config.json');
+  if (Array.isArray(config?.lintStaged?.ignore)) {
+    ignored.push(
+      ...config.lintStaged.ignore.filter((p) => typeof p === 'string'),
+    );
   }
-  try {
-    const lockfile = JSON.parse(readFileSync('.standards-sync.json', 'utf8'));
-    if (lockfile?.files && typeof lockfile.files === 'object') {
-      ignored.push(...Object.keys(lockfile.files));
-    }
-  } catch {
-    // .standards-sync.json absent - sync has not been applied yet.
+  if (typeof config?.agentsMd?.file === 'string') {
+    ignored.push(config.agentsMd.file);
+  }
+  const lockfile = readOptionalJson('.standards-sync.json');
+  if (lockfile?.files && typeof lockfile.files === 'object') {
+    ignored.push(...Object.keys(lockfile.files));
   }
   return ignored;
 })();
