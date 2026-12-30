@@ -157,6 +157,14 @@
           "to": "scripts/check-environment-variables.spec.mjs"
         },
         {
+          "from": "gates/check-failure-masking.mjs",
+          "to": "scripts/check-failure-masking.mjs"
+        },
+        {
+          "from": "gates/check-failure-masking.spec.mjs",
+          "to": "scripts/check-failure-masking.spec.mjs"
+        },
+        {
           "from": "gates/check-gate-lib.mjs",
           "to": "scripts/check-gate-lib.mjs"
         },
