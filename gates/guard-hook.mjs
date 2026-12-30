@@ -182,7 +182,8 @@ function main() {
 if (invokedAsScript(new URL(import.meta.url).href)) {
   try {
     main();
-  } catch {
-    // hooks must never break a session
+  } catch (error) {
+    // hooks must never break a session, but the failure stays observable
+    process.stderr.write(`guard-hook: handler failed: ${error}\n`);
   }
 }

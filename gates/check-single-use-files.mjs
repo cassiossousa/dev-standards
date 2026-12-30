@@ -237,8 +237,10 @@ for (const group of ['apps', 'packages']) {
           exports: pkg.exports ?? {},
         });
       }
-    } catch {
-      // malformed manifest - skip
+    } catch (error) {
+      process.stderr.write(
+        `check-single-use-files: malformed manifest ${manifest}, skipping: ${error}\n`,
+      );
     }
   }
 }

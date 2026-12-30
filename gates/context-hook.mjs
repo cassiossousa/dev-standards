@@ -170,8 +170,10 @@ function handlePostToolUse(payload) {
   try {
     mkdirSync(runtimeDir, { recursive: true });
     writeFileSync(flagFile, '1\n');
-  } catch {
-    // runtime state is best-effort
+  } catch (error) {
+    process.stderr.write(
+      `context-hook: could not write scout flag: ${error}\n`,
+    );
   }
 }
 
@@ -206,8 +208,10 @@ function handleStop(payload) {
 function handleSessionEnd() {
   try {
     rmSync(runtimeDir, { recursive: true, force: true });
-  } catch {
-    // best-effort cleanup
+  } catch (error) {
+    process.stderr.write(
+      `context-hook: could not clean runtime dir: ${error}\n`,
+    );
   }
 }
 
@@ -232,7 +236,8 @@ try {
   if (payload && existsSync(contextDir) && !deferToGlobal()) {
     HANDLERS[payload.hook_event_name]?.(payload);
   }
-} catch {
-  // hooks must never break a session
+} catch (error) {
+  // hooks must never break a session, but the failure stays observable
+  process.stderr.write(`context-hook: handler failed: ${error}\n`);
 }
 process.exit(0);

@@ -88,8 +88,10 @@ function walkFiles() {
     for (const ent of readdirSafe(ROOT)) {
       if (ent.isFile()) out.push(normalizeRelPath(ent.name));
     }
-  } catch {
-    // root unreadable - tops already covered
+  } catch (error) {
+    process.stderr.write(
+      `gate-exemptions: root directory unreadable, skipping root-level files: ${error}\n`,
+    );
   }
   return out;
 }
@@ -129,8 +131,10 @@ function ignoreIndex() {
             if (seg !== '') segments.add(seg);
           }
         }
-      } catch {
-        // unreadable ignore file - contributes no evidence
+      } catch (error) {
+        process.stderr.write(
+          `gate-exemptions: cannot read ${rel}, ignoring it for exemption evidence: ${error}\n`,
+        );
       }
     }
     IGNORE_INDEX = { segments, lines };
