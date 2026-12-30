@@ -61,11 +61,9 @@ test('runJob does not let a clean-looking tail hide the timeout', async () => {
 
 // POSIX only: on Windows child.kill() is TerminateProcess, which no
 // signal handler can trap, so the first kill already ends the child.
-test(
+const posixOnly = process.platform === 'win32' ? test.skip : test;
+posixOnly(
   'runJob escalates to SIGKILL when the child ignores SIGTERM',
-  {
-    skip: process.platform === 'win32',
-  },
   async () => {
     const result = await runJob({
       argv: [
