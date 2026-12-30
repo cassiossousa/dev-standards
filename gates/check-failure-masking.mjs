@@ -1,7 +1,8 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { createLogger } from './logger.mjs';
 import { resolveRootArg } from './repo-root.mjs';
+import { walk } from './walk.mjs';
 
 const log = createLogger('check-failure-masking');
 
@@ -17,35 +18,6 @@ const log = createLogger('check-failure-masking');
 //   - html: empty inline `catch (e) {}` in <script> blocks
 // Keep the patterns in sync with the plugin rule; this file and its spec
 // are exempt because they necessarily contain the pattern strings.
-
-const SKIP_DIRS = new Set([
-  'node_modules',
-  'dist',
-  'coverage',
-  '.git',
-  '.standards',
-  '.stryker-tmp',
-  '.next',
-  '.turbo',
-  '.cache',
-  '.output',
-  '.wxt',
-  '.vercel',
-  '.memlab',
-  '.lighthouseci',
-  'playwright-report',
-  'test-results',
-  'generated',
-  // Python envs/caches - third-party shell scripts are not repo code.
-  '.venv',
-  'venv',
-  '.tox',
-  '.nox',
-  '__pycache__',
-  '.pytest_cache',
-  '.mypy_cache',
-  '.ruff_cache',
-]);
 
 const SELF = /(?:^|\/)check-failure-masking(?:\.spec)?\.mjs$/;
 
@@ -165,22 +137,10 @@ function lineCol(text, offset) {
   return { line, col: offset - lineStart + 1 };
 }
 
-function* walkFiles(dir) {
-  for (const entry of readdirSync(dir)) {
-    if (SKIP_DIRS.has(entry)) continue;
-    const full = path.join(dir, entry);
-    if (statSync(full).isDirectory()) {
-      yield* walkFiles(full);
-    } else {
-      yield full;
-    }
-  }
-}
-
 const ROOT = resolveRootArg();
 const violations = [];
 
-for (const file of walkFiles(ROOT)) {
+for (const file of walk(ROOT)) {
   const rel = path.relative(ROOT, file).split(path.sep).join('/');
   if (SELF.test(rel)) continue;
   const scanned =
