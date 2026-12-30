@@ -21,6 +21,11 @@ function sequentialFailureProbe() {
 
 const successfulRun = async (job) => ({ job, code: 0, ms: 1, tail: '' });
 
+const failSetupRun = (calls) => async (job) => {
+  calls.push(job.id);
+  return { job, code: job.id === 'setup' ? 1 : 0, ms: 1, tail: '' };
+};
+
 test('exports bounded timeout policy and concurrency', () => {
   assert.equal(DEFAULT_JOB_TIMEOUT_MS, 120_000);
   assert.equal(LONG_RUNNING_JOB_TIMEOUT_MS, 600_000);
@@ -82,15 +87,7 @@ test('plans schedule dependencies and block failed dependents', async () => {
   const result = await runPlan(jobs, {
     parallel: true,
     keepGoing: true,
-    run: async (job) => {
-      calls.push(job.id);
-      return {
-        job,
-        code: job.id === 'setup' ? 1 : 0,
-        ms: 1,
-        tail: '',
-      };
-    },
+    run: failSetupRun(calls),
   });
   assert.deepEqual(calls, ['setup', 'unrelated']);
   assert.equal(result.failed, 1);
@@ -105,17 +102,7 @@ test('blocked jobs propagate transitively and are never counted as failures', as
     { id: 'dependent', name: 'dependent', dependsOn: ['setup'] },
     { id: 'grandchild', name: 'grandchild', dependsOn: ['dependent'] },
   ];
-  const result = await runPlan(jobs, {
-    run: async (job) => {
-      calls.push(job.id);
-      return {
-        job,
-        code: job.id === 'setup' ? 1 : 0,
-        ms: 1,
-        tail: '',
-      };
-    },
-  });
+  const result = await runPlan(jobs, { run: failSetupRun(calls) });
   assert.deepEqual(calls, ['setup']);
   assert.equal(result.failed, 1);
   assert.equal(result.notExecuted, 2);
