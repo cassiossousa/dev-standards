@@ -39,6 +39,13 @@
   gate (e.g. `knip`, `knip --production`), coverage, and search before
   removing; run the `prune-dead-code` skill for dedicated cleanup
   passes.
+- **NO Failure Masking:** Never turn a failure into a success signal: no
+  empty or constant-returning `catch`/`.catch()` handlers, no `|| true` /
+  `|| :` exit-status masks, no `continue-on-error: true`, no
+  `if-no-files-found: warn|ignore`, no `set +e`. Handle it explicitly
+  (log + rethrow, consume `steps.<id>.outcome`, or an observable
+  fallback) or let it fail loudly. Enforced by `@cassioss/no-failure-masking`
+  and the `check-failure-masking` gate.
 - **NO Force-Push to `main`:** never run `git push --force`,
   `--force-with-lease`, or any history-rewriting push against `main`.
   Fix mistakes with a new commit (or follow the repo's branching/PR
