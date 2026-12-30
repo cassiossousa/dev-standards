@@ -98,6 +98,37 @@ test('plans schedule dependencies and block failed dependents', async () => {
   assert.match(result.results[2].tail, /prerequisite.*setup/);
 });
 
+test('blocked jobs propagate transitively and are never counted as failures', async () => {
+  const calls = [];
+  const jobs = [
+    { id: 'setup', name: 'setup' },
+    { id: 'dependent', name: 'dependent', dependsOn: ['setup'] },
+    { id: 'grandchild', name: 'grandchild', dependsOn: ['dependent'] },
+  ];
+  const result = await runPlan(jobs, {
+    run: async (job) => {
+      calls.push(job.id);
+      return {
+        job,
+        code: job.id === 'setup' ? 1 : 0,
+        ms: 1,
+        tail: '',
+      };
+    },
+  });
+  assert.deepEqual(calls, ['setup']);
+  assert.equal(result.failed, 1);
+  assert.equal(result.notExecuted, 2);
+  assert.deepEqual(result.failedJobs, ['setup']);
+  assert.deepEqual(result.notExecutedJobs.toSorted(), [
+    'dependent',
+    'grandchild',
+  ]);
+  const blocked = result.results.filter((r) => r.notExecuted === true);
+  assert.equal(blocked.length, 2);
+  for (const r of blocked) assert.notEqual(r.code, 0);
+});
+
 test('plans reject duplicate ids, missing prerequisites, and dependency cycles', async () => {
   await assert.rejects(
     runPlan([{ id: '', name: 'task' }], { run: successfulRun }),

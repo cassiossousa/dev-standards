@@ -1,3 +1,8 @@
+// Sentinel for jobs blocked by failed prerequisites: non-zero so every
+// consumer counting `code !== 0` treats blocked work as not-passed, and
+// flagged `notExecuted` so reporters can exclude it from real failures.
+export const BLOCKED_JOB_CODE = -1;
+
 function indexJobs(jobs) {
   const indexes = new Map();
   for (const [index, job] of jobs.entries()) {
@@ -13,10 +18,10 @@ function indexJobs(jobs) {
 }
 
 export function computeJobResults(results) {
-  const failed = results.filter((result) => result.code !== 0);
-  const notExecuted = results.filter((result) =>
-    result.tail?.includes('not run because'),
+  const failed = results.filter(
+    (result) => result.code !== 0 && result.notExecuted !== true,
   );
+  const notExecuted = results.filter((result) => result.notExecuted === true);
   return {
     results,
     failed: failed.length,
@@ -113,7 +118,8 @@ function failedDependencies(job, resultsById) {
 function makeBlockedResult(job, failed) {
   return {
     job,
-    code: 0,
+    code: BLOCKED_JOB_CODE,
+    notExecuted: true,
     ms: 0,
     tail: `not run because prerequisite(s) failed: ${failed.join(', ')}`,
   };

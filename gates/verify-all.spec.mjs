@@ -169,7 +169,8 @@ test('liveProgress renders blocked jobs from the scheduler result', () => {
   const output = captureLogs(() => {
     liveProgress().onDone({
       job: { name: 'check-types', args: [] },
-      code: 0,
+      code: -1,
+      notExecuted: true,
       ms: 0,
       tail: 'not run because prerequisite(s) failed: build',
     });

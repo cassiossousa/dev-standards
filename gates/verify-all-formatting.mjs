@@ -4,7 +4,7 @@ import { stepLabel } from './verify-suites.mjs';
 const log = createLogger('verify-all');
 
 function isFailure(result) {
-  return result.code !== 0;
+  return result.code !== 0 && result.notExecuted !== true;
 }
 
 function countFailed(results) {
@@ -12,7 +12,7 @@ function countFailed(results) {
 }
 
 function formatStepLine(result) {
-  const isSkipped = result.tail?.includes('not run because');
+  const isSkipped = result.notExecuted === true;
   const status = stepStatus(result, isSkipped);
   const lines = [
     `${status} ${stepLabel(result.step ?? result.job)} (${result.ms}ms)`,
@@ -90,7 +90,7 @@ export function liveProgress() {
       if (isFailure(result)) {
         log.error(lines[0]);
         if (lines.length > 1) log.error(lines.slice(1).join('\n'));
-      } else if (result.tail?.includes('not run because')) {
+      } else if (result.notExecuted === true) {
         log.info(lines[0]);
         if (lines.length > 1) log.error(lines.slice(1).join('\n'));
       } else {
