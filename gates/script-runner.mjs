@@ -25,7 +25,11 @@ export function formatJobLabel(job) {
 }
 
 export function formatJobResult(result) {
-  const status = result.code === 0 ? 'ok  ' : 'FAIL';
+  const status = result.timedOut
+    ? 'TIMEOUT'
+    : result.code === 0
+      ? 'ok  '
+      : 'FAIL';
   return `${status} ${formatJobLabel(result.job)} (${result.ms}ms)`;
 }
 
@@ -33,6 +37,14 @@ function captureOutput(chunk, job, output) {
   output.tail = (output.tail + chunk).slice(-8000);
   if (job.streamOutput) process.stdout.write(chunk);
 }
+
+// GNU timeout(1) convention: 124 marks "killed by the time limit", distinct
+// from any exit code the child could produce itself.
+const TIMEOUT_EXIT_CODE = 124;
+// Grace period between SIGTERM and SIGKILL so children that trap SIGTERM
+// cannot hang the plan forever; on Windows kill() is TerminateProcess and
+// the escalation is a no-op.
+const KILL_ESCALATION_MS = 5_000;
 
 function runChild(job, resolve) {
   const start = performance.now();
@@ -46,17 +58,30 @@ function runChild(job, resolve) {
   const capture = (chunk) => captureOutput(chunk, job, output);
   child.stdout?.on('data', capture);
   child.stderr?.on('data', capture);
-  const timeout = setTimeout(
-    () => child.kill(),
-    job.timeoutMs ?? DEFAULT_JOB_TIMEOUT_MS,
-  );
+  const timeoutMs = job.timeoutMs ?? DEFAULT_JOB_TIMEOUT_MS;
+  let timedOut = false;
+  let escalation;
+  const timeout = setTimeout(() => {
+    timedOut = true;
+    child.kill();
+    escalation = setTimeout(() => child.kill('SIGKILL'), KILL_ESCALATION_MS);
+    escalation.unref?.();
+  }, timeoutMs);
   const done = (code) => {
     clearTimeout(timeout);
+    if (escalation !== undefined) clearTimeout(escalation);
+    const ms = Math.round(performance.now() - start);
     resolve({
       job,
-      code: code ?? 1,
-      ms: Math.round(performance.now() - start),
-      tail: output.tail,
+      code: timedOut ? TIMEOUT_EXIT_CODE : (code ?? 1),
+      timedOut,
+      ms,
+      // The marker leads the tail: reporters print only the tail on failure,
+      // and a clean-looking last line ("no violations") must not read as
+      // the reason the job failed.
+      tail: timedOut
+        ? `TIMEOUT: killed after ${timeoutMs}ms\n${output.tail}`
+        : output.tail,
     });
   };
   child.on('error', () => done(1));

@@ -103,7 +103,13 @@ export async function runStep(step, options = {}) {
     timeoutMs: timeoutForStep(step),
     streamOutput: true,
   });
-  return { step, code: result.code, ms: result.ms, tail: result.tail };
+  return {
+    step,
+    code: result.code,
+    timedOut: result.timedOut,
+    ms: result.ms,
+    tail: result.tail,
+  };
 }
 
 export async function runSteps(
