@@ -51,3 +51,9 @@
   Fix mistakes with a new commit (or follow the repo's branching/PR
   policy), and restrict force-pushes to your own unshared feature
   branches.
+- **NO Explanatory Prose in Agent Docs and User-Facing Copy:** AGENTS.md
+  files, README lead paragraphs that feed external projections, UI strings,
+  and rendered pages state facts, rules, and commands - not rationale,
+  "what this is" descriptions, or justification essays. Descriptive detail
+  is fine inside README bodies; anything an agent reads or a user sees on a
+  page must be terse.
